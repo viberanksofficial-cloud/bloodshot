@@ -93,33 +93,12 @@ jobs:
           mkdir -p assets target rendered_output
           "$BLOOD_BIN" load .
 
-          echo "=== Bloodshot CLI Help ==="
-          bash scripts/bloodshot help || true
-          echo "=== Discovered Films ==="
-          bash scripts/bloodshot list || true
-
           FILM="${{ inputs.film }}"
           echo "=== Building $FILM ==="
           bash scripts/bloodshot build "$FILM"
 
           echo "=== Rendering $FILM ==="
-          if bash scripts/bloodshot help 2>&1 | grep -qiE '^\s*render\b'; then
-            bash scripts/bloodshot render "$FILM" || {
-              echo "=== Render Help ==="
-              bash scripts/bloodshot render --help || true
-              exit 1
-            }
-          else
-            BIN="$(find target -maxdepth 4 -type f -executable -name "*${FILM}*" | head -n 1 || true)"
-            if [[ -n "$BIN" ]]; then
-              echo "Running compiled binary: $BIN"
-              "$BIN"
-            else
-              echo "Could not auto-find compiled binary. Files in target/:"
-              find target -maxdepth 4 -ls
-              exit 1
-            fi
-          fi
+          bash scripts/bloodshot render "$FILM" "rendered_output/${FILM}.mp4" --timeout 9600
 
           echo "=== Collecting Output Media ==="
           find . -maxdepth 4 \( -name "*.mp4" -o -name "*.mov" -o -name "*.mkv" -o -name "*.wav" -o -name "*${FILM}*.png" \) \
