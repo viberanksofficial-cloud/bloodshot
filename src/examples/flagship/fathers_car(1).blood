@@ -1,0 +1,1588 @@
+/// He Never Sold His Father's Car. Westbrook, two generations. 55 seconds, vertical, 30 fps.
+/// Metres, Y up, passenger side +Z. No linked assets. All times are absolute film time.
+namespace bloodshot.fathers_car
+
+@derive(Copy)
+pub struct Kit {
+    priv cube: bloodshot.MeshId
+    priv sphere: bloodshot.MeshId
+    priv cyl: bloodshot.MeshId
+    priv card: bloodshot.MeshId
+    priv arch: bloodshot.MeshId
+    priv tire: bloodshot.MeshId
+    priv jacket: bloodshot.MeshId
+    priv crown: bloodshot.MeshId
+    priv fold: bloodshot.MeshId
+    priv line1: f32
+    priv line2: f32
+    priv leaves: bloodshot.MeshId
+    priv line4: f32
+    priv line5: f32
+    priv line6: f32
+    priv line7: f32
+}
+
+priv fn v(x: f32, y: f32, z: f32) -> bloodshot.V3 { bloodshot.v3(x, y, z) }
+priv fn curve(x: f32) -> f32 {
+    bloodshot.ease_at(bloodshot.Ease.Bezier { x1: 0.36, y1: 0.0, x2: 0.25, y2: 1.0 }, ui.clamp01(x))
+}
+priv fn ease_window(t: f32, start: f32, length: f32) -> f32 { curve((t - start) / length) }
+priv fn paint(red: f32, green: f32, blue: f32, rough: f32) -> bloodshot.Material3D {
+    bloodshot.Material3D { albedo: v(red,green,blue), roughness: rough }
+}
+priv fn metal(red: f32, green: f32, blue: f32, rough: f32) -> bloodshot.Material3D {
+    bloodshot.Material3D { albedo: v(red,green,blue), metallic: 0.94, roughness: rough }
+}
+priv fn fabric(c: bloodshot.V3) -> bloodshot.Material3D {
+    bloodshot.Material3D {
+        albedo: c, roughness: 0.68
+        weather: bloodshot.Weathering { ao_strength: 0.31, ao_radius: 0.019, micro_bump: 0.13, roughness_breakup: 0.11, mottle: 0.064, scale: 124.0 }
+    }
+}
+priv fn ink3() -> bloodshot.Material3D { paint(0.009, 0.013, 0.022, 0.47) }
+priv fn cub(r: Kit, mut s: bloodshot.Scene3D, center: bloodshot.V3, dims: bloodshot.V3, mat: bloodshot.Material3D) {
+    s.instance(r.cube, bloodshot.Transform3D.at(center).scaled(dims.x,dims.y,dims.z), mat)
+}
+priv fn slab(r: Kit, mut s: bloodshot.Scene3D, center: bloodshot.V3, dims: bloodshot.V3, angle: f32, mat: bloodshot.Material3D) {
+    s.instance(r.cube, bloodshot.Transform3D.at(center).yaw(angle).scaled(dims.x,dims.y,dims.z), mat)
+}
+priv fn orb(r: Kit, mut s: bloodshot.Scene3D, center: bloodshot.V3, dims: bloodshot.V3, mat: bloodshot.Material3D) {
+    s.instance(r.sphere, bloodshot.Transform3D.at(center).scaled(dims.x,dims.y,dims.z), mat)
+}
+priv fn bar(r: Kit, mut s: bloodshot.Scene3D, a: bloodshot.V3, b: bloodshot.V3, radius: f32, mat: bloodshot.Material3D) {
+    let d = b.sub(a)
+    if d.length() > 0.0001 {
+        let xf = bloodshot.Transform3D.align_y(a.lerp(b,0.5),d.unit())
+        s.instance(r.cyl, xf.scaled(radius*2.0,d.length(),radius*2.0), mat)
+    }
+}
+priv fn camera(eye: bloodshot.V3, aim: bloodshot.V3, focal: f32, stop: f32) -> bloodshot.Camera3D {
+    bloodshot.Camera3D.photograph(eye, aim, eye.distance(aim), 0.036, focal, stop)
+}
+priv fn rounded_unit() -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    m.push_beveled_box(v(1.0,1.0,1.0),0.067,3,bloodshot.Transform3D {})
+    m
+}
+priv fn section3(a: f32, b: f32) -> bloodshot.Profile3D { bloodshot.profile3d(a,b) }
+priv fn torso_mesh() -> bloodshot.Mesh3D {
+    bloodshot.Mesh3D.lathe([
+        section3(0.0,0.0), section3(0.14,0.0), section3(0.155,0.016)
+        section3(0.16,0.064), section3(0.15,0.155), section3(0.179,0.31)
+        section3(0.193,0.366), section3(0.188,0.405), section3(0.166,0.444)
+        section3(0.119,0.47), section3(0.073,0.481), section3(0.0,0.481)
+    ],40)
+}
+priv fn cap_mesh() -> bloodshot.Mesh3D {
+    bloodshot.Mesh3D.lathe([
+        section3(0.0,0.0), section3(0.17,0.0), section3(0.178,0.007)
+        section3(0.176,0.031), section3(0.165,0.071), section3(0.147,0.099)
+        section3(0.119,0.123), section3(0.077,0.139), section3(0.0,0.15)
+    ],56)
+}
+priv fn hat_at(r: Kit, mut s: bloodshot.Scene3D, head: bloodshot.V3, size: f32, angle: f32) {
+    let o = bloodshot.Transform3D.at(head).yaw(angle).scaled(size,size,size)
+    let blue = v(0.027,0.093,0.354)
+    s.instance(r.crown,o.compose(bloodshot.Transform3D.at(v(0.0,0.038,0.0))),fabric(blue))
+    let brim = o.compose(bloodshot.Transform3D.at(v(0.0,0.04,0.142)).pitch(0.106).scaled(0.324,0.016,0.257))
+    s.instance(r.sphere,brim,fabric(blue.mul(0.87)))
+    orb(r,mut s,o.point(v(0.0,0.187,0.0)),v(0.035,0.018,0.035).mul(size),fabric(blue))
+    for i in 0..3 {
+        let a = i.to_f32()*0.019 - 0.057
+        bar(r,mut s,o.point(v(a,0.038,0.246)),o.point(v(a + 0.008,0.021,0.269)),0.0034*size,paint(0.99,0.61,0.08,0.53))
+    }
+    for i in 0..2 {
+        let side = 2.0*i.to_f32() - 1.0
+        bar(r,mut s,o.point(v(0.116*side,0.052,0.135)),o.point(v(0.096*side,0.137,0.112)),0.002*size,fabric(blue.mul(1.7)))
+    }
+}
+priv fn cap3(r: Kit, mut s: bloodshot.Scene3D, head: bloodshot.V3, size: f32) {
+    hat_at(r,mut s,head,size,0.0)
+}
+priv fn shirt3(role: i32) -> bloodshot.V3 {
+    if role == 0 { return v(0.082,0.15,0.255) }
+    if role == 1 { return v(0.96,0.414,0.035) }
+    if role == 3 { return v(0.89,0.777,0.557) }
+    if role == 4 { return v(0.13,0.395,0.392) }
+    if role == 5 { return v(0.591,0.136,0.069) }
+    v(0.031,0.058,0.125)
+}
+priv fn hand3(r: Kit, mut s: bloodshot.Scene3D, at: bloodshot.V3, size: f32, rise: f32, tilt: f32) {
+    orb(r,mut s,at,v(0.083,0.095,0.054).mul(size),ink3())
+    let dy = 2.0*rise - 1.0
+    for i in 0..4 {
+        let f = i.to_f32() - 1.5
+        let base = at.add(v(f*0.018,dy*0.023,0.0).mul(size))
+        let tip = at.add(v(f*(0.020 + rise*0.009) + tilt*0.034,dy*(0.106 - f*f*0.009),0.017 + 0.06*(1.0 - dy*dy)).mul(size))
+        bar(r,mut s,base,tip,0.0086*size,ink3())
+        orb(r,mut s,tip,v(0.0175,0.0175,0.0175).mul(size),ink3())
+    }
+    bar(r,mut s,at,at.add(v(-0.061,dy*0.037,0.021).mul(size)),0.012*size,ink3())
+}
+priv fn arm3(r: Kit, mut s: bloodshot.Scene3D, a: bloodshot.V3, b: bloodshot.V3, h: bloodshot.V3, size: f32, role: i32) {
+    let cuff = a.lerp(b,0.63)
+    let cloth = shirt3(role)
+    orb(r,mut s,a,v(0.151,0.157,0.165).mul(size),fabric(cloth))
+    bar(r,mut s,a,cuff,0.074*size,fabric(cloth))
+    bar(r,mut s,cuff,a.lerp(b,0.68),0.077*size,fabric(cloth.mul(0.72)))
+    bar(r,mut s,cuff,b,0.04*size,ink3())
+    orb(r,mut s,b,v(0.082,0.082,0.082).mul(size),ink3())
+    bar(r,mut s,b,h,0.035*size,ink3())
+}
+priv fn outfit(r: Kit, mut s: bloodshot.Scene3D, hip: bloodshot.V3, size: f32, role: i32, bow: f32, yaw: f32) {
+    let o = bloodshot.Transform3D.at(hip).yaw(yaw).pitch(bow*0.21).scaled(size,size,size)
+    let cloth = shirt3(role)
+    s.instance(r.jacket,o.scaled(1.0,1.0,0.71),fabric(cloth))
+    let head = o.point(v(0.0,0.723 - 0.043*bow,0.074*bow))
+    bar(r,mut s,o.point(v(0.0,0.44,0.0)),head,0.061*size,ink3())
+    orb(r,mut s,head,v(0.332,0.34,0.332).mul(size),ink3())
+    if role == 0 || role == 2 {
+        for i in 0..2 {
+            let d = i.to_f32()*2.0 - 1.0
+            slab(r,mut s,o.point(v(0.083*d,0.303,0.116)),v(0.113,0.117,0.018).mul(size),yaw,fabric(cloth.mul(0.76)))
+            orb(r,mut s,o.point(v(0.083*d,0.33,0.13)),v(0.014,0.014,0.009).mul(size),metal(0.72,0.38,0.095,0.32))
+        }
+        slab(r,mut s,o.point(v(0.0,0.037,0.0)),v(0.32,0.045,0.221).mul(size),yaw,paint(0.112,0.042,0.02,0.44))
+    }
+    if role == 0 { hat_at(r,mut s,head,size,yaw) }
+    if role == 1 || role == 3 {
+        let bag = if role == 1 { v(0.69,0.023,0.014) } else { v(0.029,0.174,0.101) }
+        orb(r,mut s,o.point(v(0.0,0.253,-0.166)),v(0.391,0.527,0.259).mul(size),fabric(bag))
+        slab(r,mut s,o.point(v(0.0,0.201,-0.282)),v(0.269,0.189,0.07).mul(size),yaw,fabric(bag.mul(0.78)))
+        for i in 0..2 {
+            let d = 2.0*i.to_f32() - 1.0
+            let mid = o.point(v(0.128*d,0.454,0.024))
+            bar(r,mut s,mid,o.point(v(0.119*d,0.338,-0.19)),0.026*size,fabric(bag))
+            bar(r,mut s,mid,o.point(v(0.131*d,0.133,0.098)),0.023*size,fabric(bag))
+        }
+    }
+}
+priv fn leg3(r: Kit, mut s: bloodshot.Scene3D, hip: bloodshot.V3, knee: bloodshot.V3, foot: bloodshot.V3, size: f32, role: i32, yaw: f32) {
+    let pants = if role == 0 { v(0.053,0.094,0.167) } else { v(0.026,0.043,0.082) }
+    let kid = role == 1 || role == 3
+    let leather = if kid { v(0.026,0.031,0.05) } else { v(0.115,0.048,0.027) }
+    bar(r,mut s,hip,knee,0.086*size,fabric(pants))
+    orb(r,mut s,knee,v(0.17,0.17,0.17).mul(size),fabric(pants))
+    let ankle = foot.add(v(0.0,0.103*size,0.0))
+    if kid {
+        bar(r,mut s,knee,ankle,0.043*size,ink3())
+        bar(r,mut s,ankle,knee.lerp(ankle,0.75),0.049*size,fabric(v(0.86,0.83,0.75)))
+    } else {
+        bar(r,mut s,knee,ankle,0.072*size,fabric(pants))
+    }
+    let sole = foot.add(v(std.f32.sin(yaw)*0.049,0.025,std.f32.cos(yaw)*0.049).mul(size))
+    slab(r,mut s,sole,v(0.151,0.049,0.267).mul(size),yaw,ink3())
+    s.instance(r.sphere,bloodshot.Transform3D.at(sole.add(v(0.0,0.051*size,0.0))).yaw(yaw).scaled(0.149*size,0.127*size,0.267*size),fabric(leather))
+}
+priv fn pose3(r: Kit, mut s: bloodshot.Scene3D, feet: bloodshot.V3, size: f32, role: i32, wave: f32, step: f32, bow: f32, yaw: f32, reach: f32, grip: bloodshot.V3) {
+    let o = bloodshot.Transform3D.at(feet).yaw(yaw).scaled(size,size,size)
+    let level = 0.888 - 0.026*step*step - bow*0.055
+    let hip = o.point(v(0.0,level,0.0))
+    outfit(r,mut s,hip,size,role,bow,yaw)
+    for j in 0..2 {
+        let d = 2.0*j.to_f32() - 1.0
+        let phase = d*step
+        let rise = if j == 1 { wave } else { 0.0 }
+        let lift = ui.clamp01(phase)*0.071
+        leg3(r,mut s,o.point(v(d*0.094,level,0.0)),o.point(v(d*0.111,0.497 + lift,phase*0.135 + 0.027 + bow*0.119)),o.point(v(d*0.119,lift,phase*0.232)),size,role,yaw)
+        let a = o.point(v(d*0.177,level + 0.377,bow*0.082))
+        let h0 = o.point(v(d*(0.247 + rise*0.223),level - 0.169 + rise*0.61,0.056 - phase*0.21 + rise*0.184))
+        let use_right = role == 1 || role == 3
+        let active = if use_right { j == 1 } else { j == 0 }
+        let pull = if active { reach } else { 0.0 }
+        let goal = h0.lerp(grip,pull)
+        let h = if a.distance(goal) > 0.629*size { a.add(goal.sub(a).unit().mul(0.629*size)) } else { goal }
+        let e0 = o.point(v(d*(0.235 + rise*0.221),level + 0.103 + rise*0.114,0.0 - 0.134*phase + bow*0.054))
+        let elbow = e0.lerp(a.lerp(h,0.49).add(v(0.0,-0.114*size,0.031*size)),pull)
+        arm3(r,mut s,a,elbow,h,size,role)
+        hand3(r,mut s,h,size,rise,step)
+    }
+}
+priv fn body(r: Kit, mut s: bloodshot.Scene3D, feet: bloodshot.V3, size: f32, role: i32, wave: f32, step: f32, bow: f32) {
+    pose3(r,mut s,feet,size,role,wave,step,bow,0.0,0.0,feet)
+}
+priv fn driver3(r: Kit, mut s: bloodshot.Scene3D, x: f32, later: bool, salute: f32, look: f32, sorrow: f32, beat: f32) {
+    let role: i32 = if later { 2 } else { 0 }
+    let hip = v(x + 0.146,0.646,-0.42)
+    let yaw = 1.57 - 0.618*look
+    outfit(r,mut s,hip,0.969,role,sorrow,yaw)
+    if later {
+        let head = bloodshot.Transform3D.at(hip).yaw(yaw).pitch(0.21*sorrow).point(v(0.0,0.723 - 0.043*sorrow,0.074*sorrow).mul(0.969))
+        hat_at(r,mut s,head,0.969,yaw)
+    }
+    for j in 0..2 {
+        let d = 2.0*j.to_f32() - 1.0
+        let w = if j == 1 { salute } else { 0.0 }
+        let z = -0.42 + d*0.108
+        leg3(r,mut s,v(x + 0.146,0.646,z),v(x + 0.524,0.596,z),v(x + 0.66,0.195,z),0.963,role,1.57)
+        let a = hip.add(v(0.06*sorrow - 0.066*d*look,0.366,0.169*d))
+        let h = v(x + 0.555,0.966,-0.42 + 0.214*d).lerp(v(x + 0.31 + 0.054*beat,1.324,-0.056),w)
+        let b = v(x + 0.326,0.821,-0.42 + d*0.216).lerp(v(x + 0.209,1.041,-0.047),w)
+        arm3(r,mut s,a,b,h,0.968,role)
+        hand3(r,mut s,h,0.968,w,beat)
+    }
+}
+priv fn passenger3(r: Kit, mut s: bloodshot.Scene3D, x: f32, role: i32, exit_u: f32, door: f32, slump: f32, reach: f32) {
+    let size = 0.706
+    let pivot = ease_window(exit_u,0.0,0.49)
+    let stand = ease_window(exit_u,0.51,0.46)
+    let slide = ease_window(exit_u,0.14,0.8)
+    let yaw = 1.57 - 1.57*pivot
+    let hip = v(x + 0.219,0.628 + stand*0.003 + 0.048*std.f32.sin(slide*3.14159),0.42 + slide*0.958)
+    let torso = bloodshot.Transform3D.at(hip).yaw(yaw)
+    outfit(r,mut s,hip,size,role,slump + 0.48*std.f32.sin(3.14159*slide),yaw)
+    for j in 0..2 {
+        let d = j.to_f32()*2.0 - 1.0
+        let foot_turn = ease_window(exit_u,0.031 + 0.084*j.to_f32(),0.48)
+        let drop = ease_window(exit_u,0.475 + 0.09*j.to_f32(),0.35)
+        let z = 0.42 + d*0.073
+        let foot = v(x + 0.54,0.278,z).lerp(v(x + 0.218 + 0.089*d,0.312,1.394),foot_turn).add(v(0.0,0.084*std.f32.sin(3.14159*foot_turn) - 0.312*drop,0.0))
+        let knee = torso.point(v(0.077*d,-0.027 - 0.239*stand,0.276 - 0.247*stand))
+        leg3(r,mut s,torso.point(v(0.067*d,0.0,0.0)),knee,foot,size,role,yaw)
+        let shoulder = torso.point(v(0.122*d,0.261,0.04*slump))
+        let grip = bloodshot.Transform3D.at(v(x + 1.005,0.0,0.9)).yaw(door).point(v(-0.76,0.672,-0.141))
+        let hand = torso.point(v(d*0.148,0.045 - 0.161*stand,0.236 - 0.194*stand)).lerp(grip,if j == 0 { reach } else { 0.0 })
+        let elbow = shoulder.lerp(hand,0.48).add(v(-0.054,-0.051,0.011))
+        arm3(r,mut s,shoulder,elbow,hand,size,role)
+        hand3(r,mut s,hand,size,0.0,0.0)
+    }
+}
+
+/// A single shared mesh holds the folded leaves. Inclination changes per leaf,
+/// and a broad asymmetric lobe breaks up each branch silhouette.
+priv fn leaf_cluster() -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    let lo = bloodshot.UV3D { u: 0.0, v: 0.0 }
+    let hi = bloodshot.UV3D { u: 1.0, v: 1.0 }
+    for i in 0..216 {
+        let f = i.to_f32()
+        let a = f*2.399963
+        let y = (f + 0.5)/108.0 - 1.0
+        let radius = std.f32.sqrt(1.0 - y*y)*(0.37 + 0.068*std.f32.cos(a*3.0) + 0.062*std.f32.sin(f*1.34))
+        let p = v(radius*std.f32.cos(a),y*0.42 + 0.041*std.f32.sin(a*4.0),radius*std.f32.sin(a))
+        let along = v(std.f32.cos(a),0.56*std.f32.sin(f*0.785) - 0.14,std.f32.sin(a)).mul(0.071 + 0.022*std.f32.cos(f))
+        let side = v(0.038*std.f32.sin(a),0.029*std.f32.cos(f*1.51),-0.038*std.f32.cos(a))
+        let a0 = p.sub(along)
+        let a1 = p.add(along)
+        let lip = p.add(v(0.0,0.019,0.0))
+        m.push_quad([a0,p.add(side),a1,lip],lo,hi)
+        m.push_quad([a0,lip,a1,p.sub(side)],lo,hi)
+    }
+    m
+}
+// Y up. The local front is +X and the curb-side door is on +Z.
+// The rubber shoulders and the drainage grooves share one lathed surface.
+priv fn car_tire() -> bloodshot.Mesh3D {
+    bloodshot.Mesh3D.lathe_profile([
+        bloodshot.profile3d(0.198, -0.087), bloodshot.profile3d(0.213, -0.103)
+        bloodshot.profile3d(0.262, -0.109), bloodshot.profile3d(0.298, -0.105)
+        bloodshot.profile3d(0.327, -0.092), bloodshot.profile3d(0.340, -0.073)
+        bloodshot.profile3d(0.340, -0.051), bloodshot.profile3d(0.334, -0.049)
+        bloodshot.profile3d(0.334, -0.044), bloodshot.profile3d(0.340, -0.042)
+        bloodshot.profile3d(0.340, -0.005), bloodshot.profile3d(0.333, -0.003)
+        bloodshot.profile3d(0.333, 0.003), bloodshot.profile3d(0.340, 0.005)
+        bloodshot.profile3d(0.340, 0.042), bloodshot.profile3d(0.334, 0.044)
+        bloodshot.profile3d(0.334, 0.049), bloodshot.profile3d(0.340, 0.051)
+        bloodshot.profile3d(0.340, 0.073), bloodshot.profile3d(0.327, 0.092)
+        bloodshot.profile3d(0.298, 0.105), bloodshot.profile3d(0.270, 0.109)
+        bloodshot.profile3d(0.267, 0.111), bloodshot.profile3d(0.264, 0.109)
+        bloodshot.profile3d(0.213, 0.103), bloodshot.profile3d(0.198, 0.087)
+        bloodshot.profile3d(0.198, -0.087)
+    ], bloodshot.LatheOptions { segments: 56u32, crease_deg: 48.0 })
+}
+
+// A concave quarter-panel cut around a true circular opening.
+priv fn car_arch() -> bloodshot.Mesh3D {
+    let points = Vec.with_capacity<bloodshot.Point2>(40u64)
+    points.push(bloodshot.pt2(-0.412, -0.109))
+    points.push(bloodshot.pt2(-0.371, -0.109))
+    for i in 0..33 {
+        let a = i.to_f32() * std.f32.PI / 32.0
+        points.push(bloodshot.pt2(-0.371 * std.f32.cos(a), 0.371 * std.f32.sin(a)))
+    }
+    points.push(bloodshot.pt2(0.371, -0.109))
+    points.push(bloodshot.pt2(0.412, -0.109))
+    points.push(bloodshot.pt2(0.412, 0.487))
+    points.push(bloodshot.pt2(-0.412, 0.487))
+    let fender = bloodshot.Mesh3D.extrude_polygon(points, [], bloodshot.ExtrudeOptions {
+        depth: 0.091, centered: true, bevel: 0.009, bevel_segments: 3u32
+    })
+    let lip = bloodshot.Mesh3D.arc_shell(bloodshot.ArcShellOptions {
+        r_inner: 0.367, r_outer: 0.386, height: 0.112, segments: 40u64
+    })
+    fender.push_mesh(lip, bloodshot.Transform3D.at(v(0.0, 0.0, 0.0)).pitch(1.57079633))
+    fender
+}
+
+priv fn vehicle_screen(r: Kit, mut s: bloodshot.Scene3D, a: bloodshot.V3, b: bloodshot.V3, width: f32, kind: i32) {
+    let along = b.sub(a)
+    let axis = along.unit()
+    let xf = bloodshot.Transform3D {
+        x: axis.mul(along.length()), y: v(-axis.y * 0.006, axis.x * 0.006, 0.0)
+        z: v(0.0, 0.0, width), origin: a.lerp(b, 0.5)
+    }
+    if kind == 0 {
+        s.instance(r.cube, xf, bloodshot.Material3D {
+            albedo: v(0.957, 0.988, 1.0), roughness: 0.024, ior: 1.46, transmission: 1.0
+            transparent_shadows: true, thin_thickness: 0.009
+        })
+    } else {
+        s.instance(r.cube, xf, metal(0.026, 0.04, 0.063, 0.2))
+    }
+}
+
+priv fn sedan3_at(r: Kit, mut s: bloodshot.Scene3D, x: f32, z: f32, door: f32, spin: f32, kind: i32) {
+    let old = kind == 0
+    let coat = vehicle_coat(kind)
+    let dark = paint(0.008, 0.011, 0.017, 0.57)
+    let chrome = metal(0.74, 0.77, 0.79, 0.18)
+    let leather = if old { paint(0.322, 0.131, 0.054, 0.46) } else { paint(0.038, 0.045, 0.059, 0.36) }
+    let saddle = if old { paint(0.406, 0.191, 0.086, 0.58) } else { paint(0.067, 0.075, 0.083, 0.43) }
+    let marker = bloodshot.Material3D { albedo: v(0.895, 0.263, 0.027), roughness: 0.21, clearcoat: 0.42 }
+    let lamp = bloodshot.Material3D {
+        albedo: v(0.86, 0.883, 0.878), metallic: 0.41, roughness: 0.22
+        emission: v(0.58, 0.534, 0.421), clearcoat: 0.63
+    }
+    let red = bloodshot.Material3D { albedo: v(0.56, 0.014, 0.009), roughness: 0.28, clearcoat: 0.51 }
+    let roof: f32 = if old { 1.568 } else { 1.221 }
+    let front: f32 = if old { 0.413 } else { 0.134 }
+    let back: f32 = if old { -1.073 } else { -0.689 }
+    let roof_len = front - back
+    let roof_mid = x + (front + back) * 0.5
+    cub(r, mut s, v(x, 0.145, z), v(3.74, 0.07, 1.29), dark)
+    cub(r, mut s, v(x, 0.151, z), v(2.11, 0.058, 1.673), dark)
+    cub(r, mut s, v(x + 1.443, 0.487, z), v(1.377, 0.641, 1.337), dark)
+    cub(r, mut s, v(x - 1.618, 0.513, z), v(1.046, 0.606, 1.367), dark)
+    cub(r, mut s, v(x + 1.556, 0.79, z), v(1.171, 0.116, 1.711), coat)
+    cub(r, mut s, v(x - 1.789, 0.783, z), v(0.753, 0.127, 1.716), coat)
+    cub(r, mut s, v(roof_mid, roof, z), v(roof_len + 0.069, 0.074, 1.478), coat)
+    orb(r, mut s, v(roof_mid, roof + 0.019, z), v(roof_len + 0.044, 0.079, 1.428), coat)
+    vehicle_screen(r, mut s, v(x + front, roof - 0.012, z), v(x + 0.985, 0.848, z), 1.533, kind)
+    vehicle_screen(r, mut s, v(x - 1.497, 0.841, z), v(x + back, roof - 0.012, z), 1.528, kind)
+    // Seats and instruments remain in place when the passenger door swings out.
+    cub(r, mut s, v(x + 0.878, 0.719, z), v(0.196, 0.192, 1.467), dark)
+    cub(r, mut s, v(x + 0.774, 0.739, z), v(0.028, 0.077, 1.424), leather)
+    cub(r, mut s, v(x + 0.194, 0.375, z), v(0.78, 0.249, 0.217), dark)
+    bar(r, mut s, v(x + 0.393, 0.468, z), v(x + 0.353, 0.637, z), 0.016, chrome)
+    orb(r, mut s, v(x + 0.353, 0.644, z), v(0.073, 0.062, 0.069), leather)
+    cub(r, mut s, v(x - 0.768, 0.446, z), v(0.532, 0.217, 1.447), leather)
+    cub(r, mut s, v(x - 1.012, 0.726, z), v(0.149, 0.546, 1.438), leather)
+    for i in 0..2 {
+        let side: f32 = if i == 0 { -1.0 } else { 1.0 }
+        let outside = z + side * 0.89
+        let rail = z + side * 0.734
+        let sill = z + side * 0.843
+        let seat = z + 0.42 * side
+        cub(r, mut s, v(x + 0.15, 0.454, seat), v(0.537, 0.193, 0.578), leather)
+        cub(r, mut s, v(x + 0.15, 0.533, seat), v(0.473, 0.054, 0.488), saddle)
+        cub(r, mut s, v(x - 0.129, 0.782, seat), v(0.144, 0.618, 0.565), leather)
+        cub(r, mut s, v(x - 0.064, 0.805, seat), v(0.042, 0.481, 0.421), saddle)
+        for j in 0..5 {
+            let rib = seat - 0.148 + 0.074 * j.to_f32()
+            bar(r, mut s, v(x - 0.041, 0.601, rib), v(x - 0.041, 1.008, rib), 0.0026, leather)
+        }
+        if old {
+            for j in 0..2 {
+                let rod_z = seat - 0.089 + 0.178 * j.to_f32()
+                bar(r, mut s, v(x - 0.125, 1.077, rod_z), v(x - 0.125, 1.201, rod_z), 0.011, chrome)
+            }
+            cub(r, mut s, v(x - 0.13, 1.237, seat), v(0.147, 0.172, 0.351), leather)
+        }
+        for j in 0..2 {
+            let axle: f32 = if j == 0 { -1.427 } else { 1.427 }
+            let center = v(x + axle, 0.34, z + 0.793 * side)
+            vehicle_wheel(r, mut s, center, side, spin, kind)
+            s.instance(r.arch, bloodshot.Transform3D.at(v(x + axle, 0.34, sill)), coat)
+            cub(r, mut s, v(x + axle, 0.784, z + side * 0.741), v(0.813, 0.092, 0.248), coat)
+        }
+        cub(r, mut s, v(x, 0.218, sill), v(2.054, 0.11, 0.112), coat)
+        cub(r, mut s, v(x - 0.541, 0.552, sill), v(0.93, 0.552, 0.112), coat)
+        cub(r, mut s, v(x - 0.541, 0.827, sill), v(0.93, 0.017, 0.093), dark)
+        cub(r, mut s, v(x - 1.253, 0.834, sill), v(0.493, 0.039, 0.091), coat)
+        bar(r, mut s, v(x + 0.99, 0.837, sill), v(x + front, roof, rail), 0.039, coat)
+        bar(r, mut s, v(x - 1.501, 0.83, sill), v(x + back, roof, rail), 0.062, coat)
+        bar(r, mut s, v(x - 0.088, 0.814, sill), v(x - 0.088, roof, rail), 0.026, dark)
+        bar(r, mut s, v(x + back, roof, rail), v(x + front, roof, rail), 0.023, coat)
+        bar(r, mut s, v(x + back, roof - 0.026, rail), v(x + front, roof - 0.026, rail), 0.008, chrome)
+        let opening: f32 = if i == 1 { door } else { 0.0 }
+        vehicle_door(r, mut s, v(x + 1.005, 0.0, z + 0.9 * side), side, opening, kind)
+        if old {
+            cub(r, mut s, v(x - 0.851, 0.683, outside + side * 0.027), v(0.16, 0.027, 0.036), chrome)
+            cub(r, mut s, v(x - 0.542, 0.373, outside + side * 0.013), v(0.93, 0.017, 0.017), chrome)
+            cub(r, mut s, v(x - 0.542, 0.428, outside + side * 0.013), v(0.93, 0.031, 0.018), dark)
+            bar(r, mut s, v(x + 0.995, 0.846, seat - 0.179), v(x + 0.948, 0.894, seat + 0.281), 0.009, dark)
+            cub(r, mut s, v(x + 1.994, 0.582, outside), v(0.13, 0.053, 0.016), marker)
+            for j in 0..2 {
+                let lamp_z = z + side * (0.499 + 0.211 * j.to_f32())
+                bar(r, mut s, v(x + 2.108, 0.628, lamp_z), v(x + 2.174, 0.628, lamp_z), 0.104, chrome)
+                bar(r, mut s, v(x + 2.171, 0.628, lamp_z), v(x + 2.181, 0.628, lamp_z), 0.094, dark)
+                orb(r, mut s, v(x + 2.182, 0.628, lamp_z), v(0.047, 0.169, 0.169), lamp)
+            }
+            cub(r, mut s, v(x + 2.163, 0.498, z + side * 0.705), v(0.037, 0.035, 0.162), marker)
+        } else {
+            bar(r, mut s, v(x + 2.18, 0.554, z + side * 0.401), v(x + 2.145, 0.663, z + side * 0.813), 0.038, dark)
+            bar(r, mut s, v(x + 2.202, 0.578, z + side * 0.408), v(x + 2.176, 0.684, z + side * 0.798), 0.013, lamp)
+            cub(r, mut s, v(x - 1.965, 0.908, z + side * 0.607), v(0.124, 0.233, 0.051), dark)
+            cub(r, mut s, v(x + 2.161, 0.39, z + side * 0.636), v(0.044, 0.138, 0.319), dark)
+        }
+        cub(r, mut s, v(x - 2.139, 0.629, z + side * 0.588), v(0.062, 0.168, 0.443), chrome)
+        cub(r, mut s, v(x - 2.17, 0.629, z + side * 0.588), v(0.035, 0.139, 0.407), red)
+        cub(r, mut s, v(x - 2.19, 0.628, z + side * 0.736), v(0.012, 0.129, 0.085), marker)
+    }
+    for j in 0..2 {
+        let end: f32 = if j == 0 { -1.0 } else { 1.0 }
+        cub(r, mut s, v(x + 1.988 * end, 0.509, z), v(0.324, 0.577, 1.762), coat)
+        if old {
+            cub(r, mut s, v(x + 2.132 * end, 0.388, z), v(0.184, 0.145, 1.823), chrome)
+            cub(r, mut s, v(x + 2.212 * end, 0.388, z), v(0.026, 0.054, 1.796), dark)
+            cub(r, mut s, v(x + 2.227 * end, 0.383, z), v(0.012, 0.115, 0.388), paint(0.67, 0.62, 0.51, 0.43))
+        }
+    }
+    if old {
+        cub(r, mut s, v(x + 2.147, 0.625, z), v(0.056, 0.24, 0.772), chrome)
+        cub(r, mut s, v(x + 2.176, 0.625, z), v(0.016, 0.216, 0.74), dark)
+        for i in 0..7 {
+            cub(r, mut s, v(x + 2.186, 0.535 + 0.03 * i.to_f32(), z), v(0.009, 0.006, 0.715), chrome)
+        }
+        bar(r, mut s, v(x + 2.171, 0.625, z), v(x + 2.198, 0.625, z), 0.051, chrome)
+        bar(r, mut s, v(x + 2.197, 0.625, z), v(x + 2.202, 0.625, z), 0.041, coat)
+        // Three fixed abrasions above the curb-side front wheel.
+        for i in 0..3 {
+            let n = i.to_f32()
+            let a = v(x + 1.29 + 0.036 * n, 0.786 - 0.012 * n, z + 0.889)
+            let b = a.add(v(0.11, -0.007, 0.0))
+            let scar = paint(0.485, 0.362, 0.209, 0.64)
+            bar(r, mut s, a, b, 0.0031, scar)
+            bar(r, mut s, b, b.add(v(0.063, 0.004, 0.0)), 0.0025, scar)
+        }
+    } else {
+        cub(r, mut s, v(x - 1.973, 1.016, z), v(0.204, 0.049, 1.819), coat)
+        cub(r, mut s, v(x + 2.148, 0.406, z), v(0.068, 0.219, 0.806), dark)
+        cub(r, mut s, v(x + 2.102, 0.208, z), v(0.227, 0.049, 1.798), dark)
+    }
+    let hub = v(x + 0.555, 0.966, z - 0.42)
+    bar(r, mut s, hub, v(x + 0.835, 0.83, z - 0.42), 0.036, dark)
+    bar(r, mut s, hub.sub(v(0.0, 0.0, 0.214)), hub.add(v(0.0, 0.0, 0.214)), 0.016, chrome)
+    bar(r, mut s, hub, hub.add(v(0.0642, -0.20415, 0.0)), 0.016, chrome)
+    orb(r, mut s, hub, v(0.07, 0.117, 0.123), dark)
+    for n in 0..28 {
+        let a = n.to_f32() * 0.224399475
+        let b = a + 0.224399475
+        let p = hub.add(v(-0.0642 * std.f32.sin(a), 0.20415 * std.f32.sin(a), 0.214 * std.f32.cos(a)))
+        let q = hub.add(v(-0.0642 * std.f32.sin(b), 0.20415 * std.f32.sin(b), 0.214 * std.f32.cos(b)))
+        bar(r, mut s, p.lerp(q, -0.06), p.lerp(q, 1.06), 0.0165, leather)
+    }
+}
+
+priv fn sedan3(r: Kit, mut s: bloodshot.Scene3D, x: f32, door: f32, spin: f32, kind: i32) {
+    sedan3_at(r, mut s, x, 0.0, door, spin, kind)
+}
+
+priv fn vehicle_wheel(r: Kit, mut s: bloodshot.Scene3D, hub: bloodshot.V3, side: f32, spin: f32, kind: i32) {
+    let alloy = metal(0.57, 0.62, 0.65, 0.24)
+    let dark = paint(0.008, 0.011, 0.016, 0.54)
+    let chrome = metal(0.78, 0.81, 0.82, 0.17)
+    let axis = v(0.0, 0.0, side)
+    let wheel = bloodshot.Transform3D.at(hub).pitch(side * 1.57079633)
+    s.instance(r.tire, wheel, paint(0.017, 0.019, 0.024, 0.73))
+    bar(r, mut s, hub.sub(axis.mul(0.09)), hub.add(axis.mul(0.104)), 0.205, alloy)
+    let out = hub.add(axis.mul(0.104))
+    bar(r, mut s, out, out.add(axis.mul(0.004)), 0.184, dark)
+    if kind == 0 {
+        orb(r, mut s, out.add(axis.mul(0.005)), v(0.335, 0.335, 0.029), alloy)
+        for i in 0..12 {
+            let a = i.to_f32() * 0.523598776 - spin
+            let p = out.add(v(0.138 * std.f32.cos(a), 0.138 * std.f32.sin(a), 0.013 * side))
+            orb(r, mut s, p, v(0.032, 0.032, 0.008), dark)
+        }
+        orb(r, mut s, out.add(axis.mul(0.016)), v(0.202, 0.202, 0.054), chrome)
+    } else {
+        for i in 0..7 {
+            let a = i.to_f32() * 0.897597901 - spin
+            let p = out.add(v(0.187 * std.f32.cos(a), 0.187 * std.f32.sin(a), 0.011 * side))
+            bar(r, mut s, out.add(axis.mul(0.024)), p, 0.014, chrome)
+        }
+    }
+    bar(r, mut s, out.add(axis.mul(0.011)), out.add(axis.mul(0.048)), 0.043, dark)
+    bar(r, mut s, out.add(axis.mul(0.047)), out.add(axis.mul(0.05)), 0.027, alloy)
+}
+
+priv fn vehicle_coat(kind: i32) -> bloodshot.Material3D {
+    if kind == 0 {
+        bloodshot.Material3D {
+            albedo: bloodshot.V3.srgb(34u8, 118u8, 122u8), roughness: 0.31
+            metallic: 0.53, clearcoat: 0.42, coat_roughness: 0.21
+            weather: bloodshot.Weathering {
+                grime_amount: 0.61, grime_base_y: 0.27, grime_height: 0.38
+                grime_color: v(0.29, 0.204, 0.117), streak_amount: 0.033
+                top_amount: 0.041, top_roughness: 0.76, scale: 14.0
+                mottle: 0.067, roughness_breakup: 0.084
+            }
+        }
+    } else {
+        let tint = if kind == 1 { v(0.55, 0.623, 0.723) } else { v(0.55, 0.023, 0.015) }
+        bloodshot.Material3D {
+            albedo: tint, metallic: 0.72, roughness: 0.22, clearcoat: 0.77, coat_roughness: 0.115
+        }
+    }
+}
+
+// All front door parts, including the wear marks, use one hinge frame.
+priv fn vehicle_door(r: Kit, mut s: bloodshot.Scene3D, hinge: bloodshot.V3, side: f32, angle: f32, kind: i32) {
+    let pose = bloodshot.Transform3D.at(hinge).yaw(angle)
+    let coat = vehicle_coat(kind)
+    let dark = paint(0.011, 0.014, 0.022, 0.59)
+    let bright = metal(0.7, 0.73, 0.76, 0.23)
+    slab(r, mut s, pose.point(v(-0.535, 0.55, -0.053 * side)), v(1.056, 0.55, 0.105), angle, coat)
+    slab(r, mut s, pose.point(v(-0.538, 0.546, -0.115 * side)), v(0.99, 0.49, 0.029), angle, dark)
+    slab(r, mut s, pose.point(v(-0.544, 0.543, -0.13 * side)), v(0.93, 0.334, 0.019), angle, paint(0.29, 0.115, 0.05, 0.53))
+    slab(r, mut s, pose.point(v(-0.647, 0.59, -0.158 * side)), v(0.455, 0.048, 0.066), angle, dark)
+    slab(r, mut s, pose.point(v(-0.76, 0.672, -0.141 * side)), v(0.124, 0.029, 0.023), angle, bright)
+    slab(r, mut s, pose.point(v(-0.922, 0.69, 0.036 * side)), v(0.156, 0.027, 0.043), angle, bright)
+    slab(r, mut s, pose.point(v(-0.922, 0.682, 0.009 * side)), v(0.188, 0.048, 0.023), angle, dark)
+    slab(r, mut s, pose.point(v(-0.535, 0.825, -0.041 * side)), v(1.056, 0.022, 0.076), angle, dark)
+    slab(r, mut s, pose.point(v(-0.535, 0.798, 0.002 * side)), v(1.052, 0.012, 0.013), angle, bright)
+    let neck = pose.point(v(-0.161, 0.851, -0.014 * side))
+    let mirror = pose.point(v(-0.142, 0.929, 0.113 * side))
+    bar(r, mut s, neck, mirror, 0.024, dark)
+    slab(r, mut s, mirror, v(0.118, 0.111, 0.189), angle, coat)
+    slab(r, mut s, pose.point(v(-0.204, 0.928, 0.113 * side)), v(0.009, 0.088, 0.157), angle, bright)
+    if kind == 0 {
+        slab(r, mut s, pose.point(v(-0.535, 0.373, 0.002 * side)), v(1.055, 0.017, 0.017), angle, bright)
+        slab(r, mut s, pose.point(v(-0.535, 0.428, 0.002 * side)), v(1.055, 0.031, 0.018), angle, dark)
+        let top = pose.point(v(-1.041, 1.516, -0.167 * side))
+        bar(r, mut s, pose.point(v(-1.041, 0.827, -0.059 * side)), top, 0.017, dark)
+        bar(r, mut s, top, pose.point(v(-0.623, 1.516, -0.167 * side)), 0.017, dark)
+        bar(r, mut s, pose.point(v(-0.623, 1.516, -0.167 * side)), pose.point(v(-0.129, 0.824, -0.059 * side)), 0.015, dark)
+        for i in 0..3 {
+            let a = i.to_f32()
+            let p = v(-0.783 + 0.021 * a, 0.559 - 0.011 * a, 0.001 * side)
+            let q = p.add(v(0.132 - 0.02 * a, 0.008, 0.0))
+            let tint = if i == 1 { v(0.176, 0.079, 0.042) } else { v(0.452, 0.359, 0.235) }
+            let mark = bloodshot.Material3D { albedo: tint, roughness: 0.69 }
+            bar(r, mut s, pose.point(p), pose.point(q), 0.0023, mark)
+            bar(r, mut s, pose.point(q), pose.point(q.add(v(0.054, -0.006, 0.0))), 0.0019, mark)
+        }
+    }
+}
+/// Architectural pieces are in metres. The audience looks toward negative Z.
+priv fn wb_limestone() -> bloodshot.Material3D { paint(0.755, 0.607, 0.407, 0.69) }
+priv fn wb_lintel() -> bloodshot.Material3D { paint(0.527, 0.414, 0.322, 0.75) }
+priv fn wb_frame() -> bloodshot.Material3D { paint(0.028, 0.048, 0.062, 0.27) }
+priv fn wb_glazing() -> bloodshot.Material3D {
+    bloodshot.Material3D {
+        albedo: v(0.067, 0.164, 0.216), metallic: 0.32, roughness: 0.18
+        clearcoat: 0.52, coat_roughness: 0.16
+    }
+}
+priv fn wb_brass() -> bloodshot.Material3D { metal(0.79, 0.45, 0.115, 0.29) }
+
+priv fn wb_window(r: Kit, mut s: bloodshot.Scene3D, x: f32, y: f32, blind: f32) {
+    cub(r, mut s, v(x,y,-4.949), v(1.64,2.175,0.12), wb_limestone())
+    cub(r, mut s, v(x,y,-4.871), v(1.48,2.005,0.085), wb_frame())
+    cub(r, mut s, v(x,y,-4.823), v(1.385,1.902,0.023), wb_glazing())
+    cub(r, mut s, v(x,y+0.941-blind*0.5,-4.804), v(1.374,blind,0.018), paint(0.365,0.371,0.332,0.71))
+    cub(r, mut s, v(x,y,-4.781), v(0.051,1.92,0.037), wb_frame())
+    cub(r, mut s, v(x,y+0.328,-4.775), v(1.405,0.047,0.062), wb_frame())
+    cub(r, mut s, v(x,y-0.377,-4.775), v(1.405,0.046,0.062), wb_frame())
+    cub(r, mut s, v(x,y-1.061,-4.797), v(1.817,0.118,0.346), wb_limestone())
+}
+
+priv fn wb_tree(r: Kit, mut s: bloodshot.Scene3D, x: f32, z: f32, k: f32, bias: f32) {
+    let bark = paint(0.117,0.051,0.029,0.93)
+    let under = paint(0.043,0.107,0.028,0.91)
+    let olive = paint(0.211,0.293,0.052,0.87)
+    let ochre = paint(0.614,0.247,0.029,0.79)
+    let top = v(x+0.105*bias,0.14+2.26*k,z-0.11)
+    cub(r, mut s, v(x,0.15,z), v(1.06,0.054,1.093), paint(0.077,0.05,0.032,0.93))
+    bar(r, mut s, v(x,0.15,z), top, 0.158*k, bark.clone())
+    bar(r, mut s, v(x,0.14,z), v(x+0.02*bias,0.47,z-0.018), 0.187*k, bark.clone())
+    for branch in 0..5 {
+        let f = branch.to_f32()
+        let dx = (f-2.0)*0.58*k
+        let dz: f32 = if branch == 1 { -0.72 } else { if branch == 3 { 0.64 } else { -0.09 } }
+        let height = 0.14 + k*(4.59-0.19*(f-2.0)*(f-2.0))
+        let elbow = v(x+dx*0.63, height-0.81*k, z+dz*0.63)
+        let tip = v(x+dx, height, z+dz)
+        let fork = v(x+dx+0.29*bias, height-0.196*k, z+dz-0.42)
+        bar(r, mut s, top, elbow, 0.081*k, bark.clone())
+        bar(r, mut s, elbow, tip, 0.049*k, bark.clone())
+        bar(r, mut s, elbow, fork, 0.032*k, bark.clone())
+        let yaw = f*1.712 + bias
+        s.instance(r.leaves,bloodshot.Transform3D.at(tip).yaw(yaw).scaled(1.54*k,1.31*k,1.49*k),under)
+        s.instance(r.leaves,bloodshot.Transform3D.at(fork).yaw(yaw+1.3).scaled(1.186*k,1.037*k,1.23*k),olive)
+        let tint = if branch == 1 { ochre.clone() } else { olive.clone() }
+        s.instance(r.leaves,bloodshot.Transform3D.at(tip.add(v(-0.19,0.404*k,0.189))).yaw(yaw-0.41).scaled(1.346*k,1.113*k,1.274*k),tint)
+        s.instance(r.leaves,bloodshot.Transform3D.at(tip.add(v(0.253*bias,0.262*k,0.473))).yaw(yaw+0.72).scaled(0.819*k,0.795*k,0.921*k),ochre)
+    }
+}
+
+priv fn school3(r: Kit, mut s: bloodshot.Scene3D) {
+    let road = bloodshot.Material3D {
+        albedo: v(0.073,0.086,0.108), roughness: 0.84, wetness: 0.13
+    }
+    let brick = paint(0.387,0.112,0.059,0.83)
+    let walk = paint(0.55,0.478,0.387,0.82)
+    let stripe = paint(0.85,0.514,0.096,0.67)
+    let dark = paint(0.023,0.032,0.047,0.54)
+    cub(r, mut s, v(0.0,-0.132,4.0), v(52.0,0.264,25.0), road)
+    cub(r, mut s, v(0.0,0.071,-3.26), v(40.0,0.142,3.78), walk.clone())
+    cub(r, mut s, v(0.0,0.079,-1.436), v(40.0,0.158,0.172), wb_limestone())
+    cub(r, mut s, v(0.0,0.086,-1.347), v(39.97,0.097,0.012), stripe.clone())
+    for i in 0..15 {
+        let x = (i.to_f32()-7.0)*2.41
+        cub(r, mut s, v(x,0.142,-3.232), v(0.011,0.003,3.346), wb_lintel())
+        cub(r, mut s, v(x,0.001,2.0), v(1.177,0.002,0.081), wb_limestone())
+    }
+
+    // Continuous masonry backing, relief courses and recessed classroom windows.
+    cub(r, mut s, v(0.0,3.84,-6.265), v(40.0,7.68,2.53), brick.clone())
+    cub(r, mut s, v(0.0,0.284,-4.963), v(40.0,0.451,0.179), wb_lintel())
+    cub(r, mut s, v(0.0,3.647,-4.914), v(40.0,0.174,0.204), wb_limestone())
+    cub(r, mut s, v(0.0,7.58,-4.932), v(40.0,0.243,0.337), wb_lintel())
+    cub(r, mut s, v(0.0,7.75,-4.884), v(40.0,0.138,0.483), wb_limestone())
+    for i in 0..31 {
+        let y = 0.606 + 0.222*i.to_f32()
+        cub(r, mut s, v(0.0,y,-4.999), v(32.0,0.012,0.009), paint(0.485,0.192,0.113,0.92))
+    }
+    let axis: f32 = 1.95
+    for side in 0..2 {
+        let sign: f32 = if side == 0 { -1.0 } else { 1.0 }
+        for bay in 0..4 {
+            let x = axis + sign*(3.37+2.47*bay.to_f32())
+            wb_window(r, mut s, x, 2.008, 0.087+0.117*bay.to_f32())
+            wb_window(r, mut s, x, 5.422, 0.371-0.065*bay.to_f32())
+            cub(r, mut s, v(x+1.23*sign,3.99,-4.913), v(0.283,6.96,0.261), wb_lintel())
+        }
+    }
+
+    // Projecting portico. Columns flank a pair of glazed doors.
+    cub(r, mut s, v(axis,4.011,-4.812), v(4.42,8.022,0.415), wb_limestone())
+    cub(r, mut s, v(axis,4.011,-4.583), v(3.823,7.86,0.085), brick)
+    cub(r, mut s, v(axis,8.021,-4.743), v(4.659,0.154,0.803), wb_limestone())
+    cub(r, mut s, v(axis,1.993,-4.531), v(3.176,3.14,0.189), dark.clone())
+    for side in 0..2 {
+        let sign: f32 = if side == 0 { -1.0 } else { 1.0 }
+        let x = axis + sign*0.696
+        let pillar = axis + sign*1.729
+        cub(r, mut s, v(x,1.919,-4.402), v(1.365,2.761,0.092), wb_frame())
+        cub(r, mut s, v(x,2.216,-4.349), v(1.162,1.889,0.033), wb_glazing())
+        cub(r, mut s, v(x,0.885,-4.352), v(1.135,0.407,0.037), dark.clone())
+        bar(r, mut s, v(axis+sign*0.142,1.432,-4.294), v(axis+sign*0.142,1.932,-4.294), 0.032, wb_brass())
+        cub(r, mut s, v(x,1.662,-4.308), v(1.229,0.067,0.036), wb_brass())
+        cub(r, mut s, v(pillar,2.088,-3.912), v(0.363,3.126,0.459), wb_limestone())
+        cub(r, mut s, v(pillar,0.719,-3.912), v(0.488,0.39,0.559), wb_lintel())
+        cub(r, mut s, v(pillar,3.473,-3.912), v(0.496,0.263,0.577), wb_lintel())
+    }
+    for i in 0..4 {
+        let f = i.to_f32()
+        cub(r, mut s, v(axis,0.192+f*0.101,-3.691-f*0.151), v(4.61-f*0.121,0.101,1.79-f*0.301), wb_limestone())
+    }
+    for side in 0..2 {
+        let x: f32 = if side == 0 { axis-1.48 } else { axis+1.48 }
+        bar(r, mut s, v(x,0.169,-2.749), v(x,1.036,-2.749), 0.028, wb_frame())
+        bar(r, mut s, v(x,0.555,-3.924), v(x,1.424,-3.924), 0.028, wb_frame())
+        bar(r, mut s, v(x,1.036,-2.749), v(x,1.424,-3.924), 0.032, wb_frame())
+    }
+    cub(r, mut s, v(axis,3.861,-3.869), v(4.779,0.574,1.682), wb_frame())
+    cub(r, mut s, v(axis,3.593,-3.855), v(4.801,0.039,1.708), wb_brass())
+    cub(r, mut s, v(axis,4.143,-3.855), v(4.811,0.043,1.724), wb_brass())
+    // Westbrook monogram in raised brass, carried through both generations.
+    let p0 = v(axis-0.321,4.033,-2.997)
+    let p1 = v(axis-0.16,3.681,-2.997)
+    let p2 = v(axis,3.921,-2.997)
+    let p3 = v(axis+0.16,3.681,-2.997)
+    let p4 = v(axis+0.321,4.033,-2.997)
+    bar(r, mut s, p0,p1,0.035,wb_brass())
+    bar(r, mut s, p1,p2,0.035,wb_brass())
+    bar(r, mut s, p2,p3,0.035,wb_brass())
+    bar(r, mut s, p3,p4,0.035,wb_brass())
+    for side in 0..2 {
+        let sign: f32 = if side == 0 { -1.0 } else { 1.0 }
+        cub(r, mut s, v(axis+sign*1.29,3.857,-3.011), v(1.622,0.029,0.041), wb_brass())
+    }
+    bar(r, mut s, v(axis,5.986,-4.59), v(axis,5.986,-4.389), 0.875, wb_limestone())
+    bar(r, mut s, v(axis,5.986,-4.412), v(axis,5.986,-4.348), 0.779, wb_frame())
+    bar(r, mut s, v(axis,5.986,-4.36), v(axis,5.986,-4.32), 0.691, wb_limestone())
+    bar(r, mut s, v(axis,5.986,-4.289), v(axis,6.558,-4.289), 0.024, wb_frame())
+    bar(r, mut s, v(axis,5.986,-4.289), v(axis-0.37,5.986,-4.289), 0.037, wb_frame())
+    bar(r, mut s, v(axis,5.986,-4.306), v(axis,5.986,-4.239), 0.065, wb_brass())
+
+    wb_tree(r, mut s, -7.33,-3.24,1.07,-1.0)
+    wb_tree(r, mut s, -2.61,-2.792,0.935,1.0)
+    wb_tree(r, mut s, 6.654,-2.899,1.13,-1.0)
+    for i in 0..15 {
+        let f = i.to_f32()
+        let z = -1.16+0.3135*(1.0 + std.f32.sin(f*2.72))
+        slab(r, mut s, v(-5.601+f*0.903,0.004,z), v(0.081,0.006,0.036), f*1.11, paint(0.578,0.217,0.039,0.77))
+    }
+}
+
+priv fn wb_strip() -> bloodshot.Material3D {
+    bloodshot.Material3D { albedo: v(0.84,0.756,0.637), emission: v(2.32,2.062,1.694), roughness: 0.28 }
+}
+
+priv fn garage3(r: Kit, mut s: bloodshot.Scene3D, lift: f32) {
+    let floor = bloodshot.Material3D {
+        albedo: v(0.097,0.118,0.142), roughness: 0.293
+        clearcoat: 0.271, coat_roughness: 0.207
+    }
+    let graphite = metal(0.093,0.11,0.135,0.412)
+    let charcoal = paint(0.023,0.033,0.049,0.57)
+    let joint = paint(0.015,0.019,0.026,0.68)
+    let nickel = metal(0.413,0.473,0.498,0.269)
+    let walnut = paint(0.202,0.086,0.039,0.55)
+    cub(r, mut s, v(0.0,-0.189,1.4), v(36.0,0.378,21.0), floor)
+    for i in 0..15 {
+        let x = (i.to_f32()-7.0)*1.241
+        cub(r, mut s, v(x,0.001,0.421), v(0.009,0.002,10.8), joint.clone())
+    }
+    for i in 0..8 {
+        let z = -4.306+i.to_f32()*1.24
+        cub(r, mut s, v(0.0,0.0014,z), v(17.98,0.002,0.009), joint.clone())
+    }
+    cub(r, mut s, v(0.0,2.46,-5.114), v(18.0,4.92,0.228), charcoal.clone())
+    cub(r, mut s, v(0.0,0.164,-4.903), v(18.0,0.327,0.208), graphite.clone())
+    for n in 0..27 {
+        let x = (n.to_f32()-13.0)*0.113
+        cub(r, mut s, v(x,2.34,-4.929), v(0.076,4.04,0.159), walnut.clone())
+    }
+    for side in 0..2 {
+        let sign: f32 = if side == 0 { -1.0 } else { 1.0 }
+        cub(r, mut s, v(9.11*sign,2.46,-1.167), v(0.22,4.92,7.666), charcoal.clone())
+        cub(r, mut s, v(8.93*sign,0.143,-1.167), v(0.149,0.286,7.661), graphite.clone())
+        for n in 0..6 {
+            let f = n.to_f32()
+            let x = sign*(2.291+1.194*f)
+            let z = -4.245+1.165*f
+            cub(r, mut s, v(x,2.395,-4.96), v(1.17,4.113,0.086), graphite.clone())
+            cub(r, mut s, v(8.951*sign,2.461,z), v(0.102,4.902,0.135), graphite.clone())
+            cub(r, mut s, v(8.892*sign,2.449,z), v(0.021,3.989,0.042), nickel.clone())
+        }
+        for n in 0..3 {
+            let x = sign*(1.644+3.451*n.to_f32())
+            cub(r, mut s, v(x,2.388,-4.854), v(0.195,4.264,0.197), charcoal.clone())
+            cub(r, mut s, v(x,2.381,-4.742), v(0.067,4.136,0.037), wb_strip())
+            cub(r, mut s, v(x,4.538,-1.145), v(0.146,0.124,7.48), graphite.clone())
+            cub(r, mut s, v(x,4.459,-1.145), v(0.077,0.042,7.377), wb_strip())
+        }
+        cub(r, mut s, v(sign*2.833,0.002,-1.161), v(0.046,0.004,7.386), wb_brass())
+        cub(r, mut s, v(sign*8.678,0.002,-1.161), v(0.046,0.004,7.386), wb_brass())
+        cub(r, mut s, v(sign*5.17,1.011,-4.874), v(6.603,0.042,0.094), wb_brass())
+        cub(r, mut s, v(sign*5.17,3.632,-4.874), v(6.603,0.042,0.094), wb_brass())
+        cub(r, mut s, v(sign*8.778,2.321,2.65), v(0.456,4.642,0.557), graphite.clone())
+        cub(r, mut s, v(sign*8.579,2.162,2.798), v(0.091,4.311,0.297), nickel.clone())
+    }
+    // The slats travel into a concealed drum. The guide and threshold stay fixed.
+    cub(r, mut s, v(0.0,4.582,2.65), v(18.004,0.737,0.821), graphite.clone())
+    cub(r, mut s, v(0.0,4.226,3.031), v(17.55,0.056,0.094), wb_strip())
+    cub(r, mut s, v(0.0,0.006,2.65), v(17.147,0.012,0.216), nickel.clone())
+    let rise = 4.29*ui.clamp01(lift)
+    for row in 0..22 {
+        let base = std.f32.min(rise+row.to_f32()*0.192, 4.29+row.to_f32()*0.013)
+        cub(r, mut s, v(0.0,base+0.095,2.65), v(17.096,0.188,0.105), graphite.clone())
+        cub(r, mut s, v(0.0,base+0.174,2.704), v(17.098,0.015,0.023), nickel.clone())
+        cub(r, mut s, v(0.0,base+0.058,2.698), v(17.098,0.024,0.021), charcoal.clone())
+    }
+    cub(r, mut s, v(0.0,rise+0.034,2.654), v(17.102,0.068,0.156), joint)
+}
+/// Five short inserts, all in metres, +Y up and +Z facing the audience.
+priv fn memorycam(k: i32, u: f32) -> bloodshot.Camera3D {
+    if k == 8 {
+        let eye = bloodshot.v3(0.82 - 0.39 * u, 1.25 - 0.14 * u, 2.24 - 0.54 * u)
+        let aim = bloodshot.v3(-0.03, 0.93 + 0.068 * u, 0.0)
+        return bloodshot.Camera3D.photograph(eye, aim, eye.distance(aim), 0.036, 0.028, 5.6)
+    }
+    if k == 9 {
+        let eye = bloodshot.v3(0.154 - 0.26 * u, 0.99, 1.269 - 0.106 * u)
+        let aim = bloodshot.v3(-0.176, 0.816, 0.29)
+        return bloodshot.Camera3D.photograph(eye, aim, eye.distance(aim), 0.036, 0.032, 5.6)
+    }
+    if k == 10 {
+        let eye = bloodshot.v3(0.0, 1.904 - 0.09 * u, 0.249 - 0.11 * u)
+        let aim = bloodshot.v3(0.0, 0.848, 0.004)
+        return bloodshot.Camera3D.photograph(eye, aim, eye.distance(aim), 0.036, 0.026, 8.0)
+    }
+    if k == 11 {
+        let eye = bloodshot.v3(1.185 - 0.423 * u, 1.762 - 0.053 * u, 2.04 - 0.33 * u)
+        let aim = bloodshot.v3(0.305, 1.062, -0.13)
+        return bloodshot.Camera3D.photograph(eye, aim, eye.distance(aim), 0.036, 0.029, 5.6)
+    }
+    let eye = bloodshot.v3(0.136 - 0.17 * u, 1.47 - 0.34 * u, 1.32 + 1.76 * u)
+    let aim = bloodshot.v3(0.059, 1.522 - 0.482 * u, 0.0)
+    bloodshot.Camera3D.photograph(eye, aim, eye.distance(aim), 0.036, 0.030, 5.6)
+}
+
+/// Two equal reach segments end at the grip, with the elbow on the outside.
+priv fn memory_elbow(shoulder: bloodshot.V3, grip: bloodshot.V3, pole: bloodshot.V3) -> bloodshot.V3 {
+    let mid = shoulder.lerp(grip, 0.5)
+    let dir = grip.sub(shoulder).unit()
+    let radius = std.f32.sqrt(std.f32.max(0.0, 0.09 - 0.25 * shoulder.distance_sq(grip)))
+    mid.add(pole.sub(dir.mul(pole.dot(dir))).unit().mul(radius))
+}
+
+priv fn memory_arm(r: Kit, mut s: bloodshot.Scene3D, shoulder: bloodshot.V3, grip: bloodshot.V3, pole: bloodshot.V3) {
+    let skin = paint(0.009, 0.014, 0.024, 0.49)
+    let elbow = memory_elbow(shoulder, grip, pole)
+    let seam = shoulder.lerp(elbow, 0.555)
+    bar(r, mut s, shoulder, elbow, 0.038, skin)
+    bar(r, mut s, elbow, grip, 0.032, skin)
+    orb(r, mut s, elbow, v(0.074, 0.074, 0.074), skin)
+    bar(r, mut s, shoulder, seam, 0.073, paint(0.064, 0.133, 0.239, 0.63))
+    orb(r, mut s, shoulder, v(0.146, 0.146, 0.146), paint(0.064, 0.133, 0.239, 0.63))
+    bar(r, mut s, seam, seam.lerp(elbow, 0.155), 0.074, paint(0.096, 0.194, 0.32, 0.66))
+    orb(r, mut s, grip, v(0.105, 0.098, 0.079), skin)
+    for i in 0..4 {
+        let q = grip.add(v(-0.014, 0.026 - 0.017 * i.to_f32(), 0.032))
+        bar(r, mut s, q, q.add(v(0.047, -0.004, 0.004)), 0.0082, skin)
+        orb(r, mut s, q, v(0.0165, 0.0165, 0.0165), skin)
+    }
+    bar(r, mut s, grip.add(v(-0.037, 0.014, 0.006)), grip.add(v(-0.027, 0.043, 0.027)), 0.013, skin)
+}
+
+priv fn memory_dad(r: Kit, mut s: bloodshot.Scene3D, chest: bloodshot.V3, lean: f32, grip: bloodshot.V3, rest: bloodshot.V3) {
+    let skin = paint(0.008, 0.013, 0.024, 0.51)
+    let blue = paint(0.058, 0.108, 0.201, 0.61)
+    let seam = paint(0.103, 0.191, 0.301, 0.66)
+    let denim = paint(0.035, 0.057, 0.12, 0.71)
+    let boot = paint(0.101, 0.041, 0.021, 0.46)
+    let brass = metal(0.79, 0.443, 0.107, 0.33)
+    let belt = v(chest.x + 0.035, 0.938, chest.z - 0.137)
+    let head = chest.add(v(-0.032, 0.354 - 0.04 * lean, 0.112 + lean * 0.06))
+    orb(r, mut s, belt, v(0.335, 0.224, 0.25), denim)
+    bar(r, mut s, belt, chest, 0.145, blue)
+    orb(r, mut s, chest, v(0.383, 0.326, 0.289), blue)
+    orb(r, mut s, belt.add(v(0.0, 0.032, 0.0)), v(0.357, 0.072, 0.347), boot)
+    cub(r, mut s, belt.add(v(0.0, 0.032, 0.168)), v(0.066, 0.042, 0.019), brass)
+    bar(r, mut s, chest, head, 0.057, skin)
+    orb(r, mut s, head, v(0.332, 0.332, 0.332), skin)
+    cap3(r, mut s, head, 1.0)
+    for i in 0..2 {
+        let d: f32 = if i == 0 { -1.0 } else { 1.0 }
+        let hip = belt.add(v(0.086 * d, -0.041, 0.0))
+        let knee = v(hip.x + 0.049 * d, 0.51, hip.z + 0.127)
+        let foot = v(hip.x + 0.068 * d, 0.096, hip.z)
+        bar(r, mut s, hip, knee, 0.085, denim)
+        orb(r, mut s, knee, v(0.169, 0.174, 0.17), denim)
+        bar(r, mut s, knee, foot, 0.074, denim)
+        orb(r, mut s, foot.add(v(0.0, -0.014, 0.045)), v(0.162, 0.154, 0.269), boot)
+        cub(r, mut s, foot.add(v(0.0, -0.074, 0.045)), v(0.16, 0.042, 0.262), skin)
+        let pocket = chest.add(v(0.073 * d, 0.004, 0.132))
+        cub(r, mut s, pocket, v(0.095, 0.092, 0.022), blue)
+        cub(r, mut s, pocket.add(v(0.0, 0.032, 0.013)), v(0.101, 0.029, 0.012), seam)
+        orb(r, mut s, pocket.add(v(0.0, 0.031, 0.021)), v(0.013, 0.013, 0.011), brass)
+        bar(r, mut s, chest.add(v(0.084 * d, 0.122, 0.06)), chest.add(v(0.013 * d, 0.068, 0.129)), 0.016, seam)
+    }
+    memory_arm(r, mut s, chest.add(v(-0.163, 0.056, 0.024)), grip, v(-1.0, 0.35, 0.57))
+    memory_arm(r, mut s, chest.add(v(0.164, 0.056, 0.024)), rest, v(1.0, -0.25, 0.29))
+}
+
+priv fn memory3(r: Kit, mut s: bloodshot.Scene3D, k: i32, u: f32) {
+    let steel = metal(0.67, 0.729, 0.801, 0.255)
+    let brass = metal(0.815, 0.462, 0.173, 0.32)
+    let night = paint(0.012, 0.019, 0.038, 0.57)
+    let ink = paint(0.008, 0.012, 0.023, 0.51)
+    let slate = paint(0.052, 0.084, 0.145, 0.66)
+    let gold = paint(0.92, 0.454, 0.048, 0.54)
+    let red = paint(0.522, 0.061, 0.042, 0.46)
+    let wood = paint(0.271, 0.108, 0.045, 0.58)
+    let ivory = paint(0.892, 0.802, 0.629, 0.68)
+    let lift = 4.0 * u * (1.0 - u)
+    cub(r, mut s, v(0.0, -0.065, 0.0), v(16.0, 0.13, 15.0), if k < 10 { slate } else { wood })
+    if k < 10 {
+        let glass = paint(0.075, 0.135, 0.232, 0.225)
+        cub(r, mut s, v(0.0, 3.0, -2.23), v(14.0, 6.0, 0.21), slate)
+        cub(r, mut s, v(0.0, 1.919, -2.095), v(9.0, 1.82, 0.103), night)
+        for i in 0..12 {
+            let wx = -3.631 + i.to_f32() * 0.66
+            for j in 0..3 {
+                cub(r, mut s, v(wx, 1.364 + j.to_f32() * 0.552, -2.04), v(0.621, 0.515, 0.044), glass)
+            }
+        }
+        for i in 0..4 {
+            let x = -2.49 + i.to_f32() * 1.661
+            cub(r, mut s, v(x, 0.52, -1.656), v(1.615, 1.036, 0.728), red)
+            cub(r, mut s, v(x, 1.073, -1.656), v(1.661, 0.089, 0.775), night)
+            for j in 0..5 {
+                let y = 0.167 + 0.177 * j.to_f32()
+                cub(r, mut s, v(x, y, -1.277), v(1.508, 0.152, 0.036), paint(0.295, 0.035, 0.027, 0.45))
+                cub(r, mut s, v(x, y + 0.041, -1.24), v(1.024, 0.029, 0.042), steel)
+            }
+            for j in 0..3 {
+                let bx = x - 0.484 + 0.153 * j.to_f32()
+                bar(r, mut s, v(bx, 1.117, -1.659), v(bx, 1.366, -1.659), 0.067, if j == 1 { red } else { steel })
+                bar(r, mut s, v(bx, 1.366, -1.659), v(bx, 1.412, -1.659), 0.035, night)
+            }
+        }
+        for i in 0..5 {
+            let x = -1.292 + 0.218 * i.to_f32()
+            let y = 1.981 - 0.061 * i.to_f32()
+            bar(r, mut s, v(x, 1.367, -1.966), v(x, y, -1.966), 0.029, steel)
+            bar(r, mut s, v(x, y, -1.993), v(x, y, -1.94), 0.074, steel)
+            bar(r, mut s, v(x, y, -1.935), v(x, y, -1.928), 0.042, night)
+        }
+        // The socket is fixed. The knuckles and the insulated handle share the same point.
+        let phase: f32 = if k == 8 { 9.424778 * u } else { 9.424778 + 6.283185 * u }
+        let angle = 0.477 * std.f32.sin(phase)
+        let x = -0.173
+        let y = 0.601
+        let hub = v(x, y, 0.277)
+        let handle = v(std.f32.sin(angle), std.f32.cos(angle), 0.0)
+        let grip = hub.add(handle.mul(0.333))
+        let chest = v(0.103 + 0.116 * angle, 1.222 + 0.028 * angle, -0.112)
+        memory_dad(r, mut s, chest, 0.43 + 0.63 * angle, grip, v(0.181, 0.824, 0.099))
+        cub(r, mut s, v(x, 0.098, 0.096), v(0.742, 0.196, 0.461), red)
+        cub(r, mut s, v(x, 0.205, 0.096), v(0.782, 0.029, 0.485), night)
+        cub(r, mut s, v(x, 0.101, 0.33), v(0.547, 0.048, 0.01), gold)
+        bar(r, mut s, v(x, y, -0.006), v(x, y, 0.19), 0.378, ink)
+        bar(r, mut s, v(x, y, 0.189), v(x, y, 0.197), 0.322, night)
+        bar(r, mut s, v(x, y, 0.193), v(x, y, 0.201), 0.31, ink)
+        bar(r, mut s, v(x, y, 0.199), v(x, y, 0.205), 0.263, steel)
+        bar(r, mut s, v(x, y, 0.203), v(x, y, 0.212), 0.233, night)
+        for i in 0..48 {
+            let a = 6.283185 * i.to_f32() / 48.0
+            let px = x + 0.374 * std.f32.sin(a)
+            let py = y + 0.374 * std.f32.cos(a)
+            bar(r, mut s, v(px, py, -0.001), v(px + 0.013, py, 0.186), 0.008, night)
+        }
+        for i in 0..8 {
+            let a = 0.785398 * i.to_f32()
+            let axis = v(std.f32.cos(a), std.f32.sin(a), 0.0)
+            bar(r, mut s, v(x, y, 0.212), v(x, y, 0.212).add(axis.mul(0.236)), 0.021, steel)
+            let bolt = v(x, y, 0.248).add(axis.mul(0.084))
+            bar(r, mut s, bolt, bolt.add(v(0.0, 0.0, 0.014)), 0.012, night)
+        }
+        bar(r, mut s, v(x, y, 0.211), v(x, y, 0.248), 0.113, steel)
+        bar(r, mut s, v(x, y, 0.244), v(x, y, 0.264), 0.066, night)
+        bar(r, mut s, v(x, y, 0.264), v(x, y, 0.307), 0.052, steel)
+        bar(r, mut s, v(x, y, 0.307), v(x, y, 0.314), 0.029, slate)
+        bar(r, mut s, hub, grip, 0.019, steel)
+        bar(r, mut s, hub.add(handle.mul(0.242)), hub.add(handle.mul(0.424)), 0.029, red)
+        for i in 0..3 {
+            let offset = 0.254 + 0.071 * i.to_f32()
+            bar(r, mut s, hub.add(handle.mul(offset)), hub.add(handle.mul(offset + 0.009)), 0.03, night)
+        }
+    }
+    if k == 10 {
+        let mint = paint(0.425, 0.604, 0.319, 0.71)
+        let jade = paint(0.041, 0.18, 0.082, 0.64)
+        for i in 0..18 {
+            let z = -1.496 + 0.176 * i.to_f32()
+            cub(r, mut s, v(0.0, 0.753, z), v(3.65, 0.065, 0.174), if i == 3 { wood } else { paint(0.322, 0.14, 0.062, 0.59) })
+        }
+        cub(r, mut s, v(0.0, 0.799, 0.0), v(0.716, 0.027, 0.965), paint(0.111, 0.048, 0.021, 0.72))
+        cub(r, mut s, v(0.0, 0.819, 0.0), v(0.653, 0.014, 0.901), ivory)
+        cub(r, mut s, v(0.0, 0.841, -0.436), v(0.218, 0.035, 0.086), steel)
+        cub(r, mut s, v(0.0, 0.862, -0.424), v(0.199, 0.007, 0.016), brass)
+        cub(r, mut s, v(0.0, 0.828, -0.221), v(0.523, 0.003, 0.008), slate)
+        for i in 0..5 {
+            let z = -0.192 + 0.023 * i.to_f32()
+            cub(r, mut s, v(-0.122, 0.828, z), v(0.258 - 0.021 * i.to_f32(), 0.002, 0.005), slate)
+            cub(r, mut s, v(0.192, 0.828, z), v(0.094, 0.002, 0.005), slate)
+        }
+        bar(r, mut s, v(0.282, 0.841, 0.056), v(0.269, 0.841, 0.353), 0.013, night)
+        bar(r, mut s, v(0.278, 0.841, 0.132), v(0.278, 0.841, 0.147), 0.015, brass)
+        let t = ui.clamp01(u / 0.49)
+        let x = -0.051 - 0.787 * (1.0 - t) * (1.0 - t)
+        for i in 0..4 {
+            let y = 0.83 + i.to_f32() * 0.011
+            let px = x + 0.026 * i.to_f32()
+            let z = 0.301 - 0.026 * i.to_f32()
+            cub(r, mut s, v(px, y, z), v(0.36, 0.005, 0.157), mint)
+            cub(r, mut s, v(px, y + 0.003, z), v(0.333, 0.0016, 0.135), jade)
+            cub(r, mut s, v(px, y + 0.004, z), v(0.324, 0.0012, 0.126), mint)
+            orb(r, mut s, v(px, y + 0.005, z), v(0.084, 0.002, 0.11), jade)
+            for j in 0..2 {
+                let sign: f32 = if j == 0 { -1.0 } else { 1.0 }
+                let tx = px + 0.126 * sign
+                bar(r, mut s, v(tx, y + 0.004, z), v(tx, y + 0.006, z), 0.017, jade)
+                cub(r, mut s, v(tx, y + 0.005, z + 0.045), v(0.036, 0.002, 0.009), jade)
+            }
+        }
+        let withdraw = ui.clamp01((u - 0.49) / 0.33)
+        let palm = v(x - 0.172 - withdraw * 0.41, 0.901 + 0.113 * withdraw, 0.267)
+        bar(r, mut s, palm.add(v(-0.402, 0.058, 0.106)), palm, 0.038, ink)
+        orb(r, mut s, palm, v(0.128, 0.067, 0.124), ink)
+        for i in 0..4 {
+            let a = palm.add(v(0.029, 0.0, -0.041 + 0.024 * i.to_f32()))
+            let b = a.add(v(0.084 - i.to_f32() * 0.006, -0.021, -0.008))
+            bar(r, mut s, a, b, 0.012, ink)
+            orb(r, mut s, b, v(0.024, 0.024, 0.024), ink)
+        }
+        bar(r, mut s, palm, palm.add(v(0.048, -0.012, -0.081)), 0.018, ink)
+    }
+    if k == 11 {
+        let linen = paint(0.059, 0.194, 0.316, 0.79)
+        let trim = paint(0.252, 0.461, 0.498, 0.81)
+        cub(r, mut s, v(0.0, 2.61, -1.733), v(12.0, 5.22, 0.132), slate)
+        for i in 0..16 {
+            cub(r, mut s, v(-2.3 + 0.313 * i.to_f32(), 1.777, -1.651), v(0.025, 3.554, 0.035), night)
+        }
+        cub(r, mut s, v(-0.673, 1.646, -1.595), v(0.768, 1.009, 0.105), wood)
+        cub(r, mut s, v(-0.673, 1.646, -1.533), v(0.694, 0.927, 0.041), night)
+        orb(r, mut s, v(-0.665, 1.741, -1.507), v(0.379, 0.379, 0.028), gold)
+        orb(r, mut s, v(-0.59, 1.81, -1.495), v(0.321, 0.321, 0.028), night)
+        for i in 0..5 {
+            let x = -0.915 + 0.112 * i.to_f32()
+            orb(r, mut s, v(x, 1.334 + 0.026 * i.to_f32(), -1.495), v(0.018, 0.018, 0.012), ivory)
+        }
+        cub(r, mut s, v(-0.134, 0.376, 0.0), v(2.024, 0.391, 1.011), wood)
+        cub(r, mut s, v(-0.134, 0.592, 0.0), v(1.991, 0.184, 1.001), ivory)
+        cub(r, mut s, v(0.884, 0.707, 0.0), v(0.112, 1.397, 1.083), wood)
+        for i in 0..2 {
+            let z: f32 = if i == 0 { -0.428 } else { 0.428 }
+            cub(r, mut s, v(-1.049, 0.099, z), v(0.121, 0.199, 0.117), wood)
+            orb(r, mut s, v(0.884, 1.414, z), v(0.118, 0.118, 0.118), brass)
+        }
+        cub(r, mut s, v(1.278, 0.352, -0.433), v(0.596, 0.704, 0.627), wood)
+        bar(r, mut s, v(1.263, 0.704, -0.438), v(1.263, 0.751, -0.438), 0.168, brass)
+        bar(r, mut s, v(1.263, 0.751, -0.438), v(1.263, 1.118, -0.438), 0.022, brass)
+        bar(r, mut s, v(1.263, 1.016, -0.438), v(1.263, 1.298, -0.438), 0.201, gold)
+        bar(r, mut s, v(1.263, 1.017, -0.438), v(1.263, 1.031, -0.438), 0.206, ivory)
+        orb(r, mut s, v(0.523, 0.719, 0.0), v(0.529, 0.153, 0.783), ivory)
+        orb(r, mut s, v(0.507, 0.907 + 0.003 * lift, 0.0), v(0.273, 0.273, 0.273), ink)
+        bar(r, mut s, v(0.211, 0.823, 0.0), v(0.411, 0.879, 0.0), 0.043, ink)
+        orb(r, mut s, v(0.143, 0.817, 0.0), v(0.441, 0.188, 0.268), gold)
+        let tuck = ui.clamp01((u - 0.051) / 0.692)
+        let q = tuck * tuck * (3.0 - 2.0 * tuck)
+        let edge = -0.012 + 0.328 * q
+        let y = 0.918 + 0.055 * q * (1.0 - q)
+        cub(r, mut s, v((edge - 1.118) * 0.5, y - 0.105, 0.0), v(1.118 + edge, 0.243, 1.037), linen)
+        cub(r, mut s, v(edge - 0.023, y - 0.102, 0.0), v(0.077, 0.256, 1.049), trim)
+        for i in 0..5 {
+            let x = edge - 0.155 - i.to_f32() * (0.198 + 0.052 * q)
+            bar(r, mut s, v(x, y + 0.016, -0.463), v(x, y + 0.016, 0.461), 0.006, trim)
+            bar(r, mut s, v(x, y - 0.047, 0.519), v(x, y - 0.172, 0.519), 0.005, trim)
+        }
+        let release = ui.clamp01((u - 0.744) / 0.256)
+        let palm = v(edge - 0.022, y + 0.054 + release * 0.119, -0.171 - release * 0.067)
+        memory_dad(r, mut s, v(0.358, 1.207 - 0.037 * lift, -0.451), 0.75 * lift, palm, v(0.728, 0.953, -0.248))
+    }
+    if k == 12 {
+        let gown = paint(0.017, 0.038, 0.105, 0.697)
+        let lapel = paint(0.041, 0.081, 0.174, 0.557)
+        cub(r, mut s, v(0.0, 3.57, -3.642), v(16.0, 7.21, 0.209), slate)
+        bar(r, mut s, v(0.0, 2.658, -3.538), v(0.0, 2.658, -3.456), 0.686, brass)
+        bar(r, mut s, v(0.0, 2.658, -3.456), v(0.0, 2.658, -3.418), 0.628, gown)
+        for i in 0..2 {
+            let d: f32 = if i == 0 { -1.0 } else { 1.0 }
+            slab(r, mut s, v(0.152 * d, 2.658, -3.339), v(0.297, 0.382, 0.032), d * 0.188, ivory)
+            cub(r, mut s, v(1.295 * d, 2.082, -3.331), v(0.59, 2.721, 0.083), gown)
+            cub(r, mut s, v(1.295 * d, 0.871, -3.277), v(0.59, 0.059, 0.028), gold)
+            for j in 0..9 {
+                let x = (2.192 + 0.155 * j.to_f32()) * d
+                bar(r, mut s, v(x, 0.0, -2.459), v(x, 5.761, -2.459), 0.124, red)
+            }
+        }
+        for i in 0..5 {
+            let x = (i.to_f32() - 2.0) * 0.797
+            let z: f32 = if i == 2 { 0.0 } else { -1.198 }
+            let start = ui.clamp01((u - 0.033 * i.to_f32()) / 0.547)
+            let pull = start * start * (3.0 - 2.0 * start)
+            let h = 1.608 + 0.012 * pull
+            let top = v(x, h, z)
+            orb(r, mut s, top, v(0.339, 0.339, 0.339), ink)
+            bar(r, mut s, v(x, 1.259, z), v(x, 1.477, z), 0.056, ink)
+            bar(r, mut s, v(x, 0.396, z), v(x, 1.281, z), 0.194, gown)
+            orb(r, mut s, v(x, 1.281, z), v(0.399, 0.196, 0.386), gown)
+            for j in 0..2 {
+                let d: f32 = if j == 0 { -1.0 } else { 1.0 }
+                let px = x + d * 0.106
+                bar(r, mut s, v(px, 0.064, z), v(px, 0.459, z), 0.055, night)
+                orb(r, mut s, v(px, 0.065, z + 0.068), v(0.164, 0.131, 0.271), ink)
+                bar(r, mut s, v(x + d * 0.129, 1.344, z + 0.103), v(x + d * 0.011, 1.107, z + 0.201), 0.024, gold)
+                bar(r, mut s, v(x + d * 0.062, 0.407, z + 0.181), v(x + d * 0.062, 0.987, z + 0.181), 0.009, lapel)
+            }
+            bar(r, mut s, top.add(v(0.0, 0.049, 0.0)), top.add(v(0.0, 0.174, 0.0)), 0.169, gown)
+            slab(r, mut s, top.add(v(0.0, 0.168, 0.0)), v(0.412, 0.034, 0.412), 0.785398, night)
+            let knot = top.add(v(-0.256 - 0.055 * lift, -0.017, 0.08))
+            bar(r, mut s, top.add(v(-0.245, 0.167, 0.037)), knot, 0.006, gold)
+            bar(r, mut s, knot, knot.add(v(-0.013 * lift, -0.077, 0.0)), 0.016, gold)
+            let side = v(x - 0.165, 1.295, z)
+            let fist = v(x - 0.232 - 0.063 * lift, 0.771 + 0.091 * pull, z + 0.103)
+            let elbow = memory_elbow(side, fist, v(-1.0, -0.241, -0.32))
+            bar(r, mut s, side, elbow, 0.073, lapel)
+            orb(r, mut s, side, v(0.146, 0.146, 0.146), lapel)
+            bar(r, mut s, elbow, fist, 0.042, ink)
+            orb(r, mut s, fist, v(0.083, 0.126, 0.077), ink)
+            let theta = 0.546 - 1.713 * pull
+            let upper = v(x + 0.163, 1.292, z)
+            let hand = upper.add(v(0.494 * std.f32.cos(theta), -0.494 * std.f32.sin(theta), 0.18))
+            let joint = memory_elbow(upper, hand, v(1.0, -0.72, 0.186))
+            orb(r, mut s, upper, v(0.148, 0.148, 0.148), lapel)
+            bar(r, mut s, upper, joint, 0.073, lapel)
+            orb(r, mut s, joint, v(0.119, 0.119, 0.119), lapel)
+            bar(r, mut s, joint, hand, 0.039, ink)
+            let axis = v(0.847, 0.316, -0.132).unit()
+            bar(r, mut s, hand.sub(axis.mul(0.191)), hand.add(axis.mul(0.191)), 0.039, ivory)
+            bar(r, mut s, hand.sub(axis.mul(0.097)), hand.sub(axis.mul(0.057)), 0.041, red)
+            bar(r, mut s, hand.sub(axis.mul(0.073)), hand.add(v(-0.104, -0.143, 0.016)), 0.012, red)
+            orb(r, mut s, hand, v(0.107, 0.112, 0.099), ink)
+        }
+        for i in 0..63 {
+            let n = i.to_f32()
+            let x = 2.227 * std.f32.sin(n * 11.849) + 0.174 * std.f32.sin(5.12 * u + n)
+            let y = 3.384 + 1.272 * std.f32.cos(n * 3.711) - 2.86 * u
+            let z = -0.792 + 1.063 * std.f32.cos(n * 8.217)
+            let tint = bloodshot.V3.srgb(255u8, 194u8, 81u8)
+            let foil = bloodshot.Material3D { albedo: tint, metallic: 0.611, roughness: 0.28 }
+            slab(r, mut s, v(x, std.f32.max(y, 0.024), z), v(0.018, 0.045, 0.004), 9.13 * u + n, if i < 41 { foil } else { ivory })
+        }
+    }
+}
+/// A fluted dust cover. Cross sections share a profile. The pickup wave travels
+/// along the roof before the gathered fabric clears the bumper and falls.
+priv fn linen_edge(u: f32, j: f32) -> bloodshot.V3 {
+    let a = ui.clamp01(u*4.0)
+    let b = ui.clamp01((u - 0.25)*2.0)
+    let c = ui.clamp01((u - 0.75)*4.0)
+    let pleat = 0.024*std.f32.sin(37.7*u + 0.42*j) + 0.009*std.f32.cos(81.0*u)
+    let high = 0.012 + 0.954*(a - c) + 0.034*std.f32.sin(3.14159*b)
+    let side = -1.081 + 0.19*a + 1.782*b + 0.19*c
+    v(j,high + pleat*0.17,side + pleat)
+}
+priv fn linen_mesh() -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    for i in 0..48 {
+        let a = i.to_f32()/48.0
+        let b = (i.to_f32() + 1.0)/48.0
+        m.push_quad([linen_edge(a,-0.5),linen_edge(b,-0.5),linen_edge(b,0.5),linen_edge(a,0.5)],
+            bloodshot.UV3D { u: a, v: 0.0 },bloodshot.UV3D { u: b, v: 1.0 })
+    }
+    m
+}
+priv fn cloth3(r: Kit, mut s: bloodshot.Scene3D, pull: f32) {
+    let slide = ease_window(pull,0.04,0.79)
+    let fall = ease_window(pull,0.73,0.27)
+    let left = -2.34 + 4.706*slide
+    let right = 2.34 + 0.591*slide
+    let w = (right - left)/52.0
+    let silk = fabric(v(0.191,0.214,0.291))
+    for i in 0..52 {
+        let f = (i.to_f32() + 0.5)/52.0
+        let x = left + f*(right - left)
+        let crest = ui.clamp01((x + 1.704)/0.526)*ui.clamp01((1.168 - x)/0.643)
+        let curl = 0.038*std.f32.sin(f*55.0 + 12.0*slide)
+        let wave = 0.34*std.f32.sin(slide*3.14159)*(1.0 - f)
+        let h = (1.025 + 0.735*crest + curl + wave)*(1.0 - fall) + fall*(0.136 + curl)
+        let width = 1.094 + 0.032*std.f32.sin(58.0*f) - 0.192*fall
+        let tr = bloodshot.Transform3D.at(v(x,0.023,0.13*slide*f)).scaled(w*1.055,h,width)
+        s.instance(r.fold,tr,silk)
+        if i == 0 || i == 51 {
+            cub(r,mut s,v(x,0.036 + 0.471*h,0.13*slide*f),v(0.026,0.943*h,1.93*width),silk)
+        }
+    }
+}
+priv fn roll_in(t: f32, start: f32, length: f32) -> f32 {
+    let remain = 1.0 - ui.clamp01((t - start)/length)
+    -5.0*remain*remain
+}
+priv fn school_x(k: i32,t: f32) -> f32 {
+    if k == 1 { return roll_in(t,0.0,1.2) }
+    if k == 2 { return roll_in(t,1.2,1.3) }
+    if k == 23 { return roll_in(t,45.0,3.1) }
+    0.0
+}
+priv fn school_action(r: Kit, mut s: bloodshot.Scene3D,k: i32,t: f32,u: f32) {
+    school3(r,mut s)
+    if k == 3 {
+        for j in 0..3 {
+            let side = j.to_f32() - 1.0
+            let laugh = std.f32.sin(17.0*t + side)
+            let uniform: i32 = if j == 0 { 4 } else { if j == 1 { 5 } else { 2 } }
+            body(r,mut s,v(0.64*side,0.158,-2.0 - side*side*0.108),0.72,uniform,if j == 1 { 0.86 + 0.13*laugh } else { 0.14 },laugh*0.071,0.24 + 0.19*laugh)
+        }
+        return
+    }
+    let x = school_x(k,t)
+    if k == 1 {
+        sedan3(r,mut s,x,0.0,(x + 5.0)/0.34,1)
+        return
+    }
+    let later = k >= 23
+    let a = if later { t - 48.10 } else { t - 5.0 }
+    let entry = ease_window(a,0.184,0.53)
+    let shut = ease_window(a,1.32,0.595)
+    let door = 1.268*entry*(1.0 - shut)
+    let out = ease_window(a,0.404,0.895)
+    let child_role: i32 = if later { 3 } else { 1 }
+    let tick = std.f32.sin(9.4*t)
+    let raise = if later { ease_window(a,2.33,0.61) } else { ease_window(a,1.89,0.608)*(1.0 - ease_window(a,3.91,1.59)) }
+    let salute = if k == 21 { 1.0 - ease_window(u,0.124,0.696) } else { raise }
+    let regret = if k == 21 { ease_window(u,0.31,0.65) } else { if k == 7 { ease_window(t,9.0,1.74) } else { 0.0 } }
+    sedan3(r,mut s,x,door,(x + 5.0)/0.34,0)
+    driver3(r,mut s,x,later,salute,if k == 21 { 1.0 } else { ease_window(a,0.0,1.25) },regret,tick)
+    if k != 21 && k != 7 {
+        let embarrassed = if later { 0.0 } else { ease_window(t,2.04,2.85)*(1.0 - ease_window(a,0.1,0.46)) }
+        if a < 1.30 {
+            let reach = ease_window(a,-0.276,0.46)*(1.0 - ease_window(a,0.37,0.37))
+            passenger3(r,mut s,x,child_role,out,door,embarrassed,reach)
+        } else {
+            let duration = if later { 2.14 } else { 3.025 }
+            let walk = ui.clamp01((a - 1.89)/duration)
+            let travel = walk - 0.078*std.f32.sin(walk*6.283185)
+            let return_wave = if later { ease_window(a,3.78,0.56) } else { 0.0 }
+            let step = std.f32.sin(walk*18.84956)*(1.0 - return_wave)
+            // Clear the outer sweep before passing the handle. Release into its momentum.
+            let retreat = ease_window(a,1.30,0.286)*(1.0 - travel)
+            let feet = v(0.219 + 1.393*travel - 0.181*retreat,0.0,1.378 + travel + 0.317*retreat)
+            let turn = 1.18*ease_window(a,1.44,0.51) + return_wave*1.994
+            let grab = ease_window(a,1.31,0.186)*(1.0 - ease_window(a,1.573,0.147))
+            let grip = bloodshot.Transform3D.at(v(1.005,0.0,0.9)).yaw(door).point(v(-0.922,0.69,0.036))
+            pose3(r,mut s,feet,0.706,child_role,return_wave*(0.94 + 0.06*tick),step + return_wave*0.035*tick,if later { 0.0 } else { 0.62 },turn,grab,grip)
+        }
+    }
+}
+priv fn studio_action(r: Kit, mut s: bloodshot.Scene3D,k: i32,t: f32,u: f32) {
+    garage3(r,mut s,if k == 13 { curve(u*1.12) } else { 1.0 })
+    sedan3_at(r,mut s,-4.93,-0.72,0.0,0.0,1)
+    sedan3_at(r,mut s,4.79,-2.62,0.0,0.0,2)
+    if k == 22 {
+        let x = 6.44*u*u
+        sedan3(r,mut s,x,0.0,x/0.34,0)
+        driver3(r,mut s,x,true,0.0,0.0,0.0,0.0)
+        passenger3(r,mut s,x,3,0.0,0.0,0.0,0.0)
+        return
+    }
+    sedan3(r,mut s,0.0,0.0,0.0,0)
+    let pull = ease_window(t,32.1,1.76)
+    cloth3(r,mut s,pull)
+    let pickup = ease_window(t,37.77,1.18)
+    let hat = v(0.154,0.539 + 0.566*pickup,0.442 + 0.579*pickup*pickup)
+    hat_at(r,mut s,hat,1.0,0.34 - 0.22*pickup)
+    if k == 20 {
+        let approach = ease_window(u,0.138,0.398)
+        let h = hat.add(v(0.069,0.065,0.193)).add(v(0.214,0.283,0.672).mul(1.0 - approach))
+        arm3(r,mut s,v(0.64,1.24,1.35),v(0.613,0.912 + 0.35*pickup,1.149),h,1.0,2)
+        hand3(r,mut s,h,1.0,0.0,0.0)
+    } else {
+        if k >= 15 {
+            let walk = ui.clamp01((t - 26.0)/1.94)
+            let ask = ease_window(t,27.33,0.58)*(1.0 - ease_window(t,29.92,1.51))
+            let f = v(-0.263 + 1.36*walk,0.0,1.783)
+            pose3(r,mut s,f,0.706,3,0.0,std.f32.sin(walk*12.56637),0.065,2.4,ask,v(1.484,0.878,1.456))
+            let contact = ease_window(t,29.78,1.87)*(1.0 - ease_window(pull,0.667,0.207))
+            let move_u = ease_window(pull,0.018,0.865)
+            let target = v(2.321 + 0.59*ease_window(pull,0.04,0.79),0.978 + 0.127*std.f32.sin(pull*3.14159),0.868 + 0.18*pull)
+            pose3(r,mut s,v(2.803 + 0.624*move_u,0.0,1.073),1.0,2,0.0,std.f32.sin(6.283185*move_u),0.71*contact,-1.137,contact,target)
+        }
+    }
+}
+/// Cut points in ms. Using the same table for shutter endpoints and direction
+/// keeps the camera from blending across an edit.
+priv fn cut_ms(k: i32) -> u64 {
+    if k == 1 { return 0 }
+    if k == 2 { return 1200 }
+    if k == 3 { return 2500 }
+    if k == 4 { return 3600 }
+    if k == 5 { return 5000 }
+    if k == 6 { return 7000 }
+    if k == 7 { return 9000 }
+    if k == 8 { return 11000 }
+    if k == 9 { return 13500 }
+    if k == 10 { return 15000 }
+    if k == 11 { return 17000 }
+    if k == 12 { return 19000 }
+    if k == 13 { return 21000 }
+    if k == 14 { return 23000 }
+    if k == 15 { return 26000 }
+    if k == 16 { return 28000 }
+    if k == 17 { return 30000 }
+    if k == 18 { return 32000 }
+    if k == 19 { return 34000 }
+    if k == 20 { return 36000 }
+    if k == 21 { return 39000 }
+    if k == 22 { return 41000 }
+    if k == 23 { return 45000 }
+    if k == 24 { return 50000 }
+    55000
+}
+priv fn which_cut(t: u64) -> i32 {
+    for i in 1..25 {
+        if t < bloodshot.ms(cut_ms(i.to_i32() + 1)) { return i.to_i32() }
+    }
+    24
+}
+priv fn phase3(k: i32,t: f32) -> f32 {
+    let a = bloodshot.secs(bloodshot.ms(cut_ms(k)))
+    let b = bloodshot.secs(bloodshot.ms(cut_ms(k+1)))
+    curve((t - a)/(b - a))
+}
+priv fn lens3(k: i32,t: f32) -> bloodshot.Camera3D {
+    let u = phase3(k,t)
+    let x = school_x(k,t)
+    if k == 1 { return camera(v(x + 2.78 + 0.38*u,0.319,2.49),v(x + 1.449,0.501,0.708),0.028,4.0) }
+    if k == 2 { return camera(v(x + 4.17 - 1.02*u,0.811,4.551),v(x + 0.22,0.917,0.0),0.023,5.6) }
+    if k == 3 { return camera(v(-0.48 + 0.66*u,1.177,0.499),v(0.0,0.966,-2.04),0.023,4.5) }
+    if k == 4 { return camera(v(0.758 - 0.111*u,1.244,0.169),v(0.191,1.031,0.436),0.022,4.0) }
+    if k == 5 { return camera(v(-0.988 + 1.033*u,1.18,4.649),v(0.21,0.886,0.907),0.026,5.6) }
+    if k == 6 { return camera(v(0.847 + 0.406*u,1.38,5.967),v(0.645 + 0.35*u,1.012,1.0),0.031,6.3) }
+    if k == 7 || k == 21 {
+        return camera(v(0.579 - 0.114*u,1.242,0.607),v(0.176,1.222,-0.324),0.031 + 0.004*u,4.6)
+    }
+    if k >= 8 && k <= 12 { return memorycam(k,u) }
+    if k == 13 { return camera(v(-2.68,1.31 + 1.12*u,6.44 + 6.662*u),v(-1.91,1.419,0.18),0.021,7.1) }
+    if k == 14 { return camera(v(-6.07 + 4.29*u,1.07,3.99),v(-4.38 + 4.23*u,0.88,0.194),0.023,4.6) }
+    if k == 15 { return camera(v(-1.11 + 1.18*u,0.964,4.63),v(0.41 + 0.702*u,0.886,1.12),0.024,4.5) }
+    if k == 16 { return camera(v(2.93 - 0.49*u,1.302,5.22),v(1.967,1.003,1.269),0.03,5.6) }
+    if k == 17 { return camera(v(3.046,1.391,2.765 - 0.41*u),v(2.547 - 0.18*u,1.129 - 0.14*u,0.941),0.039,4.1) }
+    if k == 18 { return camera(v(4.042 - 0.83*u,1.244 + 0.667*u,4.401 + 2.613*u),v(2.083 - 1.47*u,1.002,0.49),0.024,6.3) }
+    if k == 19 {
+        let a = 0.916 - 0.711*u
+        return camera(v(6.738*std.f32.sin(a),0.704 + 0.889*u,6.738*std.f32.cos(a)),v(0.084,0.839,0.154),0.024,4.6)
+    }
+    if k == 20 {
+        let h = ease_window(t,37.77,1.18)
+        return camera(v(0.466 - 0.214*u,1.331 + 0.49*h,1.125 + 0.348*h),v(0.154,0.632 + 0.566*h,0.445 + 0.579*h*h),0.031,5.6)
+    }
+    if k == 22 {
+        let travel = 6.44*u*u
+        return camera(v(4.2 + 0.622*travel,1.318,5.47),v(-0.295 + travel,0.971,0.2),0.023,6.3)
+    }
+    if k == 23 { return camera(v(x + 2.77 - 2.91*u,1.645,6.06 - 0.74*u),v(x + 0.365,1.067,0.654*u),0.024,5.6) }
+    return camera(v(2.652 - 1.66*u,1.317 + 0.212*u,6.477 - 0.338*u),v(0.867 + 0.111*u,1.05,0.846 + 0.265*u),0.026,7.1)
+}
+priv fn expose3(r: Kit,mut s: bloodshot.Scene3D,k: i32,t: f32,shutter: f32) {
+    let ext = k <= 7 || k == 21 || k >= 23
+    let dusk = k >= 23
+    let room = k >= 8 && k <= 12
+    let low = k == 11 || k == 8 || k == 9
+    let ambience = if ext { if dusk { v(0.23,0.182,0.147) } else { v(0.292,0.354,0.448) } } else { if low { v(0.023,0.032,0.061) } else { v(0.079,0.096,0.138) } }
+    let stop = bloodshot.secs(bloodshot.ms(cut_ms(k+1)))
+    s.begin_shutter(lens3(k,t),lens3(k,std.f32.min(t + shutter,stop)),bloodshot.Trace3D {
+        spp: 24u32, bounces: 5u32, denoise_passes: 3u32, coverage_filter: 0.61
+        adaptive_error: 0.042, min_spp: 8u32, sample_key: .Some(7941u64)
+        exposure: 1.125, environment: ambience, zenith: ambience.mul(0.72)
+        firefly_limit: 13.0, filter_glossy: 0.52
+        fog: bloodshot.Fog {
+            density: if ext { 0.024 } else { 0.011 }, start_m: 2.58, max_opacity: 0.26
+            color: if dusk { v(0.659,0.349,0.191) } else { v(0.27,0.34,0.456) }
+        }
+    })
+    let up = v(0.0,1.0,0.0)
+    let x = if ext { school_x(k,t) } else { 0.0 }
+    let target = v(x,0.938,0.0)
+    if ext {
+        let sun = if dusk { v(3.93,1.811,0.659) } else { v(3.42,2.735,1.983) }
+        s.directional(r.card,v(0.723,-0.719,-0.343).unit(),1.44,sun)
+        s.area_light(r.card,v(x - 3.53,5.482,2.922),target,up,4.66,3.84,v(117.0,93.0,72.0))
+        s.area_light(r.card,v(x + 1.887,3.68,-2.433),target,up,0.831,3.25,if dusk { v(162.0,71.0,21.0) } else { v(72.0,107.0,161.0) })
+        if k == 4 || k == 7 || k == 21 {
+            s.area_light(r.card,v(0.639,1.375,0.004),v(0.114,1.024,-0.18),up,0.311,0.141,v(1.131,0.794,0.416))
+        }
+    } else {
+        let key = if k == 11 { v(82.0,36.0,9.4) } else { if room { v(146.0,108.0,77.0) } else { v(313.0,263.0,197.0) } }
+        s.area_light(r.card,v(-2.79,3.926,2.266),target,up,2.25,2.53,key)
+        s.area_light(r.card,v(2.524,3.44,-1.81),target,up,0.68,3.123,v(85.0,114.0,171.0))
+        if !room {
+            s.area_light(r.card,v(4.547,3.814,1.884),v(2.93,0.722,-0.21),up,2.82,0.721,v(164.0,173.0,218.0))
+            s.area_light(r.card,v(-5.219,3.241,-2.72),v(-4.531,1.01,0.31),up,2.35,0.738,v(87.0,126.0,155.0))
+        }
+    }
+    let u = phase3(k,t)
+    if ext { school_action(r,mut s,k,t,u) } else {
+        if room { memory3(r,mut s,k,u) } else { studio_action(r,mut s,k,t,u) }
+    }
+}
+priv fn subtitle(mut canvas: ui.View<bloodshot.PreviewMsg>,mut stage: bloodshot.Stage,key: str,line: str,w: f32,y: f32,pt: f32,light: bool,alpha: f32) {
+    let paper = ui.Color.srgb(253u8,243u8,220u8,alpha)
+    let dark = ui.Color.srgb(12u8,19u8,30u8,0.934*alpha)
+    let rect = ui.Rect.new(253.0 - w*0.5,y - 9.0,w + 34.0,pt + 24.0)
+    let _ = bloodshot.draw_panel(mut canvas,key,rect,bloodshot.PanelSpec { radius: 12.0, fill: if light { paper } else { dark } })
+    bloodshot.draw_text(mut canvas,mut stage,"${key}-type",line,bloodshot.TextSpec {
+        x: 270.0 - w*0.5,y: y,size_pt: pt,face: ui.FACE_MEDIUM,ink: if light { dark } else { paper }
+    })
+}
+impl bloodshot.Painter for Kit {
+    fn draw(r: Kit,sample: bloodshot.Sample,mut stage: bloodshot.Stage,mut canvas: ui.View<bloodshot.PreviewMsg>) {
+        let k = which_cut(sample.t_ns)
+        let t = bloodshot.secs(sample.t_ns)
+        let shutter = stage.shutter_s
+        canvas.stack("westbrook",ui.Box { w: ui.Sizing.Fill,h: ui.Sizing.Fill }) { mut canvas =>
+            expose3(r,mut stage.scene3d,k,t,shutter)
+            stage.set_cinema_grade(bloodshot.gpu.CinemaGrade {
+                log_contrast: 1.065,bloom_threshold: 1.51,bloom_intensity: 0.039
+                bloom_radius_px: 17.0,vignette: 0.178
+            })
+            if k == 4 { subtitle(mut canvas,mut stage,"stop","Dad, stop here!",r.line1,163.0,28.0,true,1.0) }
+            if k == 10 {
+                subtitle(mut canvas,mut stage,"receipt","SCHOOL FEES",r.line2,249.0,23.0,false,1.0)
+                if t >= 16.04 { subtitle(mut canvas,mut stage,"stamp","PAID",82.0,467.0,35.0,false,caption_fade(t,16.04)) }
+            }
+            if k == 13 { subtitle(mut canvas,mut stage,"jump","YEARS LATER",r.line4,152.0,22.0,false,1.0) }
+            if k == 16 { subtitle(mut canvas,mut stage,"question","Dad, what's under there?",r.line5,172.0,25.0,true,1.0) }
+            if t >= 52.83 {
+                subtitle(mut canvas,mut stage,"echo-one","I wish I had been",r.line6,144.0,29.0,false,caption_fade(t,52.83))
+                subtitle(mut canvas,mut stage,"echo-two","proud of him sooner.",r.line7,199.0,29.0,false,caption_fade(t,52.83))
+            }
+        }
+    }
+}
+
+/// Original glass pluck score. Eighteen three-second bars; leave a second of tail.
+/// The low register returns beneath the cap and the child's answering wave.
+priv fn score3() -> audio.Buffer {
+    let span = bloodshot.ms(55000)
+    let music = audio.Score.new(audio.Groove.straight(80.0), audio.Key.d_minor(), span)
+    music.pluck(audio.Rack.glass_fm_pluck(),1u32,2u32,"1.....5...3....2","6.....4...5....3",4)
+    music.pluck(audio.Rack.glass_fm_pluck(),3u32,3u32,"6...4.....2.....","6...4.....3.....",4)
+    music.pluck(audio.Rack.glass_fm_pluck(),4u32,4u32,"1...............","6...............",3)
+    music.pluck(audio.Rack.glass_fm_pluck(),5u32,7u32,"1..5..3.2...5...","5..3..4.3...4...",4)
+    music.pluck(audio.Rack.glass_fm_pluck(),5u32,7u32,"1.......6.......","4.......4.......",3)
+    music.pluck(audio.Rack.glass_fm_pluck(),8u32,9u32,"3...5..6...2....","6...4..3...5....",4)
+    music.pluck(audio.Rack.glass_fm_pluck(),10u32,10u32,"4.......3....2..","5.......4....3..",4)
+    music.pluck(audio.Rack.glass_fm_pluck(),11u32,11u32,"5...............","4...............",3)
+    music.pluck(audio.Rack.glass_fm_pluck(),12u32,12u32,"......1.....5...","......4.....3...",4)
+    music.pluck(audio.Rack.glass_fm_pluck(),13u32,13u32,"6...5.....3.....","5...4.....4.....",4)
+    music.pluck(audio.Rack.glass_fm_pluck(),14u32,14u32,"1.....5...3....2","5.....4...5....3",4)
+    music.pluck(audio.Rack.glass_fm_pluck(),15u32,17u32,"1...5...6...4...","6...4...5...3...",3)
+    music.pluck(audio.Rack.glass_fm_pluck(),15u32,17u32,"3..2..5...6..5..","5..3..4...5..4..",4)
+    music.pluck(audio.Rack.glass_fm_pluck(),18u32,18u32,"3...2...1.......","5...4...6.......",4)
+    music.pluck(audio.Rack.glass_fm_pluck(),18u32,18u32,"........1.......","........4.......",3)
+    let mix = bloodshot.MixGraph.new(span,48000u32)
+    mix.add_music(music.bounce_raw(audio.KitBank.empty()),0,0,span,-3.0)
+    mix.foley.add_harmonic_tick(1.21,118.0,0.28,-22.0)
+    mix.foley.add_harmonic_tick(5.19,412.0,0.25,-24.0)
+    mix.foley.add_harmonic_tick(6.91,106.0,0.27,-16.0)
+    mix.foley.add_harmonic_tick(11.51,588.0,-0.31,-25.0)
+    mix.foley.add_harmonic_tick(12.46,643.0,-0.27,-24.0)
+    mix.foley.add_harmonic_tick(13.72,497.0,-0.18,-21.0)
+    mix.foley.add_harmonic_tick(14.41,575.0,-0.16,-22.0)
+    mix.foley.add_harmonic_tick(16.04,197.0,0.0,-16.0)
+    mix.foley.add_anticipation_riser(21.0,0.58,-25.0)
+    mix.foley.add_harmonic_tick(21.0,83.0,0.0,-17.0)
+    mix.foley.add_anticipation_riser(33.72,0.88,-28.0)
+    mix.foley.add_harmonic_tick(33.78,131.0,0.22,-21.0)
+    mix.foley.add_harmonic_tick(39.0,523.25,-0.14,-26.0)
+    mix.foley.add_harmonic_tick(48.29,412.0,0.25,-24.0)
+    mix.foley.add_harmonic_tick(50.01,106.0,0.27,-16.0)
+    mix.foley.add_harmonic_tick(52.83,587.33,-0.13,-23.0)
+    let bounce = mix.bounce_report()
+    bounce.buffer
+}
+priv fn build_scene(path: Option<str>) -> bloodshot.Scene<Kit> needs { std.sys.Fs, bloodshot.TextHost } fails { bloodshot.Error } {
+    let g = bloodshot.Geometry3D {}
+    let rig = Kit {
+        cube: g.add(rounded_unit()), sphere: g.add(bloodshot.Mesh3D.sphere(0.5,1))
+        cyl: g.add(bloodshot.Mesh3D.cylinder(0.5,1.0,24,true)),card: g.add(bloodshot.Mesh3D.panel())
+        arch: g.add(car_arch()),tire: g.add(car_tire())
+        jacket: g.add(torso_mesh()),crown: g.add(cap_mesh()),fold: g.add(linen_mesh())
+        line1: bloodshot.exact_advance("Dad, stop here!",28.0,ui.FACE_MEDIUM)
+        line2: bloodshot.exact_advance("SCHOOL FEES",23.0,ui.FACE_MEDIUM)
+        leaves: g.add(leaf_cluster())
+        line4: bloodshot.exact_advance("YEARS LATER",22.0,ui.FACE_MEDIUM)
+        line5: bloodshot.exact_advance("Dad, what's under there?",25.0,ui.FACE_MEDIUM)
+        line6: bloodshot.exact_advance("I wish I had been",29.0,ui.FACE_MEDIUM)
+        line7: bloodshot.exact_advance("proud of him sooner.",29.0,ui.FACE_MEDIUM)
+    }
+    let seq = bloodshot.Seq.new()
+    let _ = seq.beat("Chrome")
+    seq.seek(bloodshot.ms(1200))
+    let _ = seq.beat("The old sedan")
+    seq.seek(bloodshot.ms(2500))
+    let _ = seq.beat("Classmates")
+    seq.seek(bloodshot.ms(3600))
+    let _ = seq.beat("Stop here")
+    seq.seek(bloodshot.ms(5000))
+    let _ = seq.beat("The door")
+    seq.seek(bloodshot.ms(7000))
+    let _ = seq.beat("No reply")
+    seq.seek(bloodshot.ms(9000))
+    let _ = seq.beat("The hand drops")
+    seq.seek(bloodshot.ms(11000))
+    let _ = seq.beat("Second shift")
+    seq.seek(bloodshot.ms(13500))
+    let _ = seq.beat("Ratchet")
+    seq.seek(bloodshot.ms(15000))
+    let _ = seq.beat("School fees")
+    seq.seek(bloodshot.ms(17000))
+    let _ = seq.beat("Tuck in")
+    seq.seek(bloodshot.ms(19000))
+    let _ = seq.beat("Graduation")
+    seq.seek(bloodshot.ms(21000))
+    let _ = seq.beat("Years later")
+    seq.seek(bloodshot.ms(23000))
+    let _ = seq.beat("Collection")
+    seq.seek(bloodshot.ms(26000))
+    let _ = seq.beat("The son")
+    seq.seek(bloodshot.ms(28000))
+    let _ = seq.beat("Question")
+    seq.seek(bloodshot.ms(30000))
+    let _ = seq.beat("Grip")
+    seq.seek(bloodshot.ms(32000))
+    let _ = seq.beat("Uncover")
+    seq.seek(bloodshot.ms(34000))
+    let _ = seq.beat("Same scratches")
+    seq.seek(bloodshot.ms(36000))
+    let _ = seq.beat("Three stitches")
+    seq.seek(bloodshot.ms(39000))
+    let _ = seq.beat("Remember")
+    seq.seek(bloodshot.ms(41000))
+    let _ = seq.beat("Take this one")
+    seq.seek(bloodshot.ms(45000))
+    let _ = seq.beat("Return")
+    seq.seek(bloodshot.ms(50000))
+    let _ = seq.beat("A wave returned")
+    seq.seek(bloodshot.ms(55000))
+    let clips: Vec<bloodshot.AudioClip> = match path {
+        .Some(wav) => {
+            bloodshot.write_wav_i16(wav,score3())?
+            [bloodshot.AudioClip.single(wav)]
+        }
+        .None => []
+    }
+    let edits: Vec<u64> = [
+        bloodshot.ms(1200),bloodshot.ms(2500),bloodshot.ms(3600),bloodshot.ms(5000)
+        bloodshot.ms(7000),bloodshot.ms(9000),bloodshot.ms(11000),bloodshot.ms(13500)
+        bloodshot.ms(15000),bloodshot.ms(17000),bloodshot.ms(19000),bloodshot.ms(21000)
+        bloodshot.ms(23000),bloodshot.ms(26000),bloodshot.ms(28000),bloodshot.ms(30000)
+        bloodshot.ms(32000),bloodshot.ms(34000),bloodshot.ms(36000),bloodshot.ms(39000)
+        bloodshot.ms(41000),bloodshot.ms(45000),bloodshot.ms(50000)
+    ]
+    bloodshot.Scene<Kit> {
+        title: "He Never Sold His Father's Car",duration_ns: bloodshot.ms(55000)
+        rig: move rig, geometry: move g, tl: seq.compile_timeline()?, audio: clips, cuts: move edits
+        spec: bloodshot.CanvasSpec {
+            width_px: bloodshot.EvenPx(1080u32),height_px: bloodshot.EvenPx(1920u32)
+            fps: bloodshot.Fps(30u32),deep: true, ..bloodshot.CanvasSpec.hd1080p60()
+        }
+    }
+}
+
+pub fn fathers_car_scene() -> bloodshot.Scene<Kit> needs { std.sys.Fs, bloodshot.TextHost } fails { bloodshot.Error } {
+    build_scene(.Some("target/fathers_car.wav"))?
+}
+
+pub fn run(args: Vec<str>) -> u8 needs {
+    std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, std.sys.Clock,
+    ui.WindowHost, bloodshot.Host, bloodshot.TextHost
+} {
+    let params = try { bloodshot.FilmParams.parse(args)? } catch { u => return cli.report(u) }
+    try {
+        params.apply_cli_overrides()?
+        let .Some(opts) = params.finish()? else { return 0u8 }
+        if !opts.uses_audio() {
+            return bloodshot.run_scene_cli(build_scene(.None)?, opts)
+        }
+        let tmp_dir = std.sys.temp_dir()
+        let (pid, nonce) = std.sys.Fs.temp_seed("fathers-car")
+        let wav = std.path.join_in(std.path.host_flavor(), tmp_dir, "bloodshot-fathers-car-${pid}-${nonce}.wav")
+        defer { std.sys.Fs.remove(wav) ?? () }
+        bloodshot.run_scene_cli(build_scene(.Some(wav.clone()))?, opts)
+    } catch {
+        e => { std.sys.Stdio.eprintln("Fathers Car: ${e.detail}"); 1u8 }
+    }
+}
+
+pub fn main() -> u8 {
+    provide { bloodshot.FilmHost } {
+        run(std.os.args())
+    }
+}
+
+// Preserve the cue onsets, panel geometry, text metrics and full-opacity colors.
+// The small linear component keeps the first visible sample gentle at either cue.
+priv fn caption_fade(t: f32,start: f32) -> f32 {
+    let p = ui.clamp01((t - start) / 0.24)
+    0.32 * p + 0.34 * (1.0 - std.f32.cos(std.f32.PI * p))
+}
