@@ -1439,7 +1439,7 @@ priv fn score3() -> audio.Buffer {
     music.pluck(audio.Rack.glass_fm_pluck(),15u32,17u32,"3..2..5...6..5..","5..3..4...5..4..",4)
     music.pluck(audio.Rack.glass_fm_pluck(),18u32,18u32,"3...2...1.......","5...4...6.......",4)
     music.pluck(audio.Rack.glass_fm_pluck(),18u32,18u32,"........1.......","........4.......",3)
-    let mix = audio.MixGraph.new(span,48000u32)
+    let mix = bloodshot.MixGraph.new(span,48000u32)
     mix.add_music(music.bounce_raw(audio.KitBank.empty()),0,0,span,-3.0)
     mix.foley.add_harmonic_tick(1.21,118.0,0.28,-22.0)
     mix.foley.add_harmonic_tick(5.19,412.0,0.25,-24.0)
